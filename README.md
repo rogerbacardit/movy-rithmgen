@@ -37,7 +37,8 @@ docs/SPEC.md             full technical spec, rules of thumb, step reference tab
 tools/engine.py          Python reference engine (source of truth for the C port)
 test/test_engine.py      unit tests (invariants over many seeds)
 module.json              Move module manifest
-src/                     C DSP (rithmgen.c + generated rithmgen_data.h)\ntools/gen_*.py           regenerate the C data header and golden test vectors
+src/                     C DSP (rithmgen.c + generated rithmgen_data.h)
+tools/gen_*.py           regenerate the C data header and golden test vectors
 ```
 
 ## Status
