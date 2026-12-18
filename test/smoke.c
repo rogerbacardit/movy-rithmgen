@@ -174,6 +174,8 @@ int main(int argc, char **argv) {
     CHECK(strstr(gp("status_text"), "BPM") != NULL, "status_text %s", gp("status_text"));
     CHECK(atoi(gp("bpm_hint")) > 0, "bpm_hint");
     A->destroy_instance(S);
+        { char lb[64]; int r = A->get_param(S, "step_leds", lb, sizeof lb); CHECK(r == 32 && strlen(lb) == 32, "step_leds is 32 hex chars, got %d", r);
+      CHECK(lb[0] != '0' || lb[1] != '0', "step 1 (kick on the one) must be lit"); }
     printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
     return fails ? 1 : 0;
 }

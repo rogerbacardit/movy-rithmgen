@@ -301,6 +301,25 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
         RET("%d", I->v[i]);
     }
+    if (!strcmp(k, "step_leds")) {                       /* 16 step buttons: the PATTERN of the bar (not note flashes), hex palette index each */
+        enum { L_OFF_ = 0, L_BLUE_ = 125, L_CYAN_ = 14, L_WHITE_ = 120, L_LIGHT_GREY_ = 118, L_DARK_GREY_ = 119, L_GREEN_PLAY_ = 126 };
+        rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, cnt[16], s2, j;
+        if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
+            { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0, pv); e = pv; }
+        memset(cnt, 0, sizeof cnt);
+        for (j = 0; j < n; j++) {                           /* tick -> step: 0,3,6,9 binary slots; triplet 4 -> step 1, 8 -> step 3 */
+            int b = e[j].tick / TPB, st = (e[j].tick % TPB + 1) / 3;
+            cnt[b * 4 + (st > 3 ? 3 : st)]++;
+        }
+        int play = (I->last_tick >= 0) ? (I->last_tick % BAR_TICKS) / 3 : -1;
+        for (s2 = 0; s2 < 16; s2++) {
+            int c = cnt[s2] >= 4 ? L_WHITE_ : cnt[s2] >= 2 ? L_CYAN_ : cnt[s2] == 1 ? L_BLUE_ : (s2 % 4 == 0 ? L_LIGHT_GREY_ : L_DARK_GREY_);
+            if (s2 == play && cnt[s2] == 0) c = L_GREEN_PLAY_;   /* playhead marker only on empty steps so the pattern stays readable */
+            snprintf(buf + s2 * 2, (size_t)(len - s2 * 2), "%02X", c);
+        }
+        (void)L_OFF_;
+        return 32;
+    }
     if (!strcmp(k, "status_text")) RET("%u:%s", I->st_seq, I->st);
     if (!strcmp(k, "ui_hierarchy")) {
         return copy_str(buf, len,

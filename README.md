@@ -13,7 +13,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | K3 | Triplet mix (binary to ternary) |
 | K4 | Style (French Touch / Industrial) |
 | Page 2 | Layers (1-4 complexity), Regen (new seed) |
-| 16 step LEDs | Read-only view of the generated bar: T1 \| T2 \| T3 \| T4 |
+| 16 step LEDs | Shows the generated PATTERN of the bar (T1 \| T2 \| T3 \| T4). Blue = 1 drum hits that step, cyan = 2-3, white = 4+, dark = empty, green = playhead on an empty step |
 
 Pads play and record normally. Nothing is selected or edited per instrument.
 
