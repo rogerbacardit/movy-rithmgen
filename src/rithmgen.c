@@ -284,6 +284,17 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
 static void rg_set(void *p, const char *k, const char *v) {
     inst_t *I = (inst_t *)p; int i;
     if (!I || !k || !v) return;
+    if (!strcmp(k, "state")) {                          /* exact restore: style first (it resets the feel), then every value, then the seed */
+        const char *f;
+        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP };
+        int o;
+        for (o = 0; o < 6; o++) {
+            char q[32]; snprintf(q, sizeof q, "\"%s\":", PRM[ORDER[o]].key);
+            if ((f = strstr(v, q))) set_value(I, ORDER[o], atoi(f + strlen(q)));
+        }
+        if ((f = strstr(v, "\"seed\":"))) I->seed = atoi(f + 7);
+        return;
+    }
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         int val = atoi(v);
         if (i == P_STYLE) { int j; for (j = 0; j < RG_NPRESET; j++) if (!strcmp(v, RG_PRESETS[j].id)) val = j; }
@@ -310,6 +321,9 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         }
         return pos;
     }
+    if (!strcmp(k, "state"))
+        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"seed\":%d}",
+            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->seed);
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
         if (i == P_SWAP) RET("%s", I->v[i] ? "On" : "Off");
