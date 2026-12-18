@@ -304,9 +304,10 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         /* Pattern view, one colour per instrument (not note flashes).
          * pad_leds: 32 rack pads (note 36+v), lit in the colour of their instrument when it plays in this bar, dim grey otherwise.
          * step_leds: 16 steps, coloured by the most important instrument hitting that step; playhead = white on empty steps. */
-        static const uint8_t COL[17] = { 0, 127 /*P1 kick red*/, 125 /*P2 snare blue*/, 14 /*P3 clap cyan*/, 20 /*P4 rim purple*/,
-            7 /*P5 closed hat yellow*/, 8 /*P6 open hat bright yellow*/, 9 /*P7 shaker lime*/, 3 /*P8 low tom orange*/, 3, 3,
-            120 /*P11 crash white*/, 120 /*P12 ride white*/, 26 /*P13 cowbell pink*/, 26 /*P14 woodblock pink*/, 9 /*P15 tamb lime*/, 65 /*P16 sub deep red*/ };
+        static const uint8_t COL[17] = { 0, 127 /*P1 kick red*/, 125 /*P2 snare blue*/, 16 /*P3 clap light blue*/, 23 /*P4 rim violet*/,
+            7 /*P5 closed hat yellow*/, 8 /*P6 open hat amber*/, 9 /*P7 shaker lime*/, 3 /*P8 low tom orange*/, 3, 3,
+            120 /*P11 crash white*/, 120 /*P12 ride white*/, 26 /*P13 cowbell magenta*/, 26 /*P14 woodblock magenta*/, 13 /*P15 tamb green*/, 2 /*P16 sub dark red*/ };
+        static const uint8_t DIM[17] = { 0, 67, 101, 96, 107, 73, 73, 83, 71, 71, 71, 123, 123, 111, 111, 85, 68 };   /* same hue, ~30%: in the kit but silent this bar */
         static const int PRIO[16] = { 1, 16, 2, 3, 5, 6, 7, 15, 4, 8, 9, 10, 11, 12, 13, 14 };
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
@@ -322,7 +323,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             for (v = 0; v < 32; v++) {
                 int pad = 0, c = 0, p;
                 for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v) pad = p;
-                if (pad) c = (padmask >> pad & 1u) ? COL[pad] : 119;
+                if (pad) c = (padmask >> pad & 1u) ? COL[pad] : DIM[pad];
                 snprintf(buf + v * 2, 3, "%02X", c);
             }
             return 64;
