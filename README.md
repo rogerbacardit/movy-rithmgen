@@ -13,7 +13,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | K3 | Triplet mix (binary to ternary) |
 | K4 | Style (French Touch / Industrial) |
 | Page 2 | Layers (1-4 complexity), Regen (new seed) |
-| 16 step LEDs | Shows the generated PATTERN of the bar (T1 \| T2 \| T3 \| T4). Blue = 1 drum hits that step, cyan = 2-3, white = 4+, dark = empty, green = playhead on an empty step |
+| Pad + step LEDs | Pattern view, one colour per instrument: kick red, snare blue, clap cyan, rim purple, closed hat yellow, open hat bright yellow, shaker/tambourine lime, toms orange, crash/ride white, cowbell/woodblock pink, sub 808 deep red. Pads (rack notes 36-67) light in their instrument colour when it plays in the bar, grey when silent. The 16 steps show the main instrument hitting each step; white = playhead on an empty step |
 
 Pads play and record normally. Nothing is selected or edited per instrument.
 

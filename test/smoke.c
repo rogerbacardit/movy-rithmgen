@@ -173,9 +173,11 @@ int main(int argc, char **argv) {
     CHECK(strstr(gp("chain_params"), "\"key\":\"style\"") && strstr(gp("ui_hierarchy"), "page2"), "metadata");
     CHECK(strstr(gp("status_text"), "BPM") != NULL, "status_text %s", gp("status_text"));
     CHECK(atoi(gp("bpm_hint")) > 0, "bpm_hint");
-    A->destroy_instance(S);
-        { char lb[64]; int r = A->get_param(S, "step_leds", lb, sizeof lb); CHECK(r == 32 && strlen(lb) == 32, "step_leds is 32 hex chars, got %d", r);
+        { char pb[80]; int r = A->get_param(S, "pad_leds", pb, sizeof pb); CHECK(r == 64 && strlen(pb) == 64, "pad_leds is 64 hex chars, got %d", r);
+      CHECK(strncmp(pb, "7F", 2) == 0, "pad 1 (kick) is red when it plays, got %.2s ", pb); }
+    { char lb[64]; int r = A->get_param(S, "step_leds", lb, sizeof lb); CHECK(r == 32 && strlen(lb) == 32, "step_leds is 32 hex chars, got %d", r);
       CHECK(lb[0] != '0' || lb[1] != '0', "step 1 (kick on the one) must be lit"); }
+    A->destroy_instance(S);
     printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
     return fails ? 1 : 0;
 }
