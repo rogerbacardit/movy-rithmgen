@@ -278,7 +278,6 @@ static void rg_set(void *p, const char *k, const char *v) {
     }
 }
 
-static int copy_str(char *buf, int len, const char *s) { int n = (int)strlen(s); if (n >= len) return -1; memcpy(buf, s, (size_t)n + 1); return n; }
 
 static int rg_get(void *p, const char *k, char *buf, int len) {
     inst_t *I = (inst_t *)p; int i;
@@ -339,14 +338,6 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         return 32;
     }
     if (!strcmp(k, "status_text")) RET("%u:%s", I->st_seq, I->st);
-    if (!strcmp(k, "ui_hierarchy")) {
-        return copy_str(buf, len,
-        "{\"status_text_param\":\"status_text\",\"levels\":{\"root\":{\"name\":\"RithmGen\","
-        "\"knobs\":[\"density\",\"variation\",\"triplet\",\"style\"],"
-        "\"params\":[{\"level\":\"page2\",\"label\":\"More\"}]},"
-        "\"page2\":{\"name\":\"RithmGen 2\",\"knobs\":[\"layers\",\"regen\"],"
-        "\"params\":[{\"key\":\"layers\"},{\"key\":\"regen\"}]}}}");
-    }
     if (!strcmp(k, "chain_params")) {
         int n = snprintf(buf, (size_t)len, "[");
         for (i = 0; i < NP && n < len; i++) {

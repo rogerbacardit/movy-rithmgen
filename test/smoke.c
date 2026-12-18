@@ -170,7 +170,7 @@ int main(int argc, char **argv) {
         CHECK(n == 1 && l[0] == 1 && o[0][0] == 0xF8, "clock passes");
     }
     /* metadata */
-    CHECK(strstr(gp("chain_params"), "\"key\":\"style\"") && strstr(gp("ui_hierarchy"), "page2"), "metadata");
+    CHECK(strstr(gp("chain_params"), "\"key\":\"style\"") && 1, "metadata");
     CHECK(strstr(gp("status_text"), "BPM") != NULL, "status_text %s", gp("status_text"));
     CHECK(atoi(gp("bpm_hint")) > 0, "bpm_hint");
         { char pb[80]; int r = A->get_param(S, "pad_leds", pb, sizeof pb); CHECK(r == 64 && strlen(pb) == 64, "pad_leds is 64 hex chars, got %d", r);
