@@ -1,0 +1,133 @@
+"""Reference rules engine for RithmGen (pure stdlib)."""
+import json
+import os
+import random
+
+TICKS_PER_BEAT = 12
+BAR_TICKS = 48
+ACCENT_PADS_NO_EARLY = ("P4", "P8", "P9", "P10", "P11", "P12", "P13", "P14")
+
+
+def load_data(root):
+    with open(os.path.join(root, "data", "figures.json"), encoding="utf-8") as f:
+        figures = json.load(f)
+    presets = {}
+    pdir = os.path.join(root, "data", "presets")
+    for name in sorted(os.listdir(pdir)):
+        if name.endswith(".json"):
+            with open(os.path.join(pdir, name), encoding="utf-8") as f:
+                p = json.load(f)
+            presets[p["id"]] = p
+    return figures, presets
+
+
+def _base_figure(weights):
+    best, bw = None, None
+    for fid, w in weights.items():
+        if bw is None or w > bw:
+            best, bw = fid, w
+    return best
+
+
+def _pick(rng, weights, figures, density):
+    items = []
+    for fid, w in weights.items():
+        hits = figures["figures"][fid]["hits"]
+        fill = sum(hits) / len(hits)
+        items.append((fid, w * ((1 - density) * (1 - fill) + density * fill + 0.1)))
+    total = sum(w for _, w in items)
+    r = rng.random() * total
+    acc = 0.0
+    for fid, w in items:
+        acc += w
+        if r < acc:
+            return fid
+    return items[-1][0]
+
+
+def _fig_ticks(figures, fid, b):
+    fig = figures["figures"][fid]
+    slots = figures["binary_slots"] if fig["grid"] == "binary" else figures["ternary_slots"]
+    return [b * TICKS_PER_BEAT + s for s, h in zip(slots, fig["hits"]) if h]
+
+
+def _strength(t):
+    if t % 12 == 0:
+        return 3
+    if t % 6 == 0:
+        return 2
+    if t % 3 == 0:
+        return 1
+    return 0
+
+
+def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
+                 triplet_mix=0.0, seed=1, bar_index=0):
+    active = [p for grp in preset["layer_order"][:layers] for p in grp]
+    rules = preset["rules"]
+    base_figs = {}
+    ticks = {}
+    for pad in active:
+        if pad not in rules:
+            continue
+        prules = rules[pad]
+        prob = prules.get("probability")
+        if prob is not None:
+            if random.Random(f"{seed}:{bar_index}:{pad}:prob").random() >= prob:
+                continue
+        role = figures["pads"][pad]["role"]
+        s = set()
+        for b in range(4):
+            weights = prules[f"T{b + 1}"]
+            rng = random.Random(f"{seed}:{bar_index}:{pad}:{b}")
+            base = _base_figure(weights)
+            base_figs[(pad, b)] = base
+            if rng.random() < (1 - variation):
+                fid = base
+            else:
+                fid = _pick(rng, weights, figures, density)
+            if role == "motion" and rng.random() < triplet_mix:
+                fid = "triplet" if rng.random() < 0.5 else "triplet_skip"
+            s.update(_fig_ticks(figures, fid, b))
+        ticks[pad] = s
+
+    # Invariants
+    if "P1" in ticks:
+        ticks["P1"].add(0)
+    elif "P16" in ticks:
+        ticks["P16"].add(0)
+    if "P2" in ticks:
+        ticks["P2"] = {t for t in ticks["P2"] if t in (12, 36, 45)} | {12, 36}
+    if "P3" in ticks:
+        keep = {t for t in ticks["P3"] if t == 45}
+        if base_figs.get(("P3", 1)) == "quarter":
+            keep.add(12)
+        if base_figs.get(("P3", 3)) == "quarter":
+            keep.add(36)
+        ticks["P3"] = keep
+    for pad in ACCENT_PADS_NO_EARLY:
+        if pad in ticks:
+            ticks[pad] = {t for t in ticks[pad]
+                          if t >= 24 or (pad == "P11" and t == 0)}
+    if "P1" in ticks and len(ticks["P1"]) > 6:
+        rest = sorted((t for t in ticks["P1"] if t != 0),
+                      key=lambda t: (-_strength(t), t))
+        ticks["P1"] = {0} | set(rest[:5])
+    if "P5" in ticks and "P6" in ticks:
+        ticks["P5"] -= ticks["P6"]
+
+    vel = preset["accent_velocity"]
+    events = []
+    for pad, ts in ticks.items():
+        note = figures["pads"][pad]["note"]
+        for t in ts:
+            if pad in ("P2", "P3") and t == 45:
+                v = vel["ghost"]
+            elif t % TICKS_PER_BEAT == 0:
+                v = vel["beat_downbeat"]
+            else:
+                v = vel["normal"]
+            events.append({"tick": t, "pad": pad, "note": note,
+                           "velocity": max(1, min(127, v))})
+    events.sort(key=lambda e: (e["tick"], e["pad"]))
+    return events

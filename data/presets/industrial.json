@@ -1,0 +1,27 @@
+{
+  "id": "industrial",
+  "name": "Industrial / Alt-Rock (FM, NIN-style)",
+  "suggested_bpm": 90,
+  "kit": "TR-8S FM",
+  "swing_default": 0.0,
+  "layer_order": [["P1","P16"], ["P2","P3"], ["P4","P8","P9","P10","P11"], ["P5","P6","P7","P12","P13","P14","P15"]],
+  "accent_velocity": {"beat_downbeat": 120, "normal": 95, "ghost": 50},
+  "rules": {
+    "P1":  {"T1": {"quarter": 10}, "T2": {"rest": 6, "offbeat": 2, "dotted_semi": 2}, "T3": {"quarter": 5, "syncopa": 3, "dotted_semi": 2}, "T4": {"rest": 6, "offbeat": 2, "quarter": 2}},
+    "P16": {"T1": {"quarter": 8, "rest": 2}, "T2": {"rest": 10}, "T3": {"quarter": 4, "rest": 6}, "T4": {"rest": 8, "offbeat": 2}},
+    "P2":  {"T1": {"rest": 10}, "T2": {"quarter": 10}, "T3": {"rest": 10}, "T4": {"quarter": 7, "2semi_eighth": 2, "syncopa": 1}},
+    "P3":  {"T1": {"rest": 10}, "T2": {"quarter": 6, "rest": 4}, "T3": {"rest": 10}, "T4": {"quarter": 6, "rest": 4}},
+    "P4":  {"T1": {"rest": 9, "offbeat": 1}, "T2": {"rest": 10}, "T3": {"rest": 8, "offbeat": 2}, "T4": {"rest": 7, "offbeat": 2, "dotted_semi": 1}},
+    "P8":  {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 7, "2semi_eighth": 3}},
+    "P9":  {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 7, "eighth_2semi": 3}},
+    "P10": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 8, "four_sixteen": 2}},
+    "P11": {"T1": {"quarter": 1, "rest": 9}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P5":  {"T1": {"two_eighths": 6, "four_sixteen": 2, "quarter": 2}, "T2": {"two_eighths": 6, "four_sixteen": 2, "quarter": 2}, "T3": {"two_eighths": 6, "four_sixteen": 2, "quarter": 2}, "T4": {"two_eighths": 5, "four_sixteen": 3, "eighth_2semi": 2}},
+    "P6":  {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"offbeat": 4, "rest": 6}},
+    "P7":  {"T1": {"rest": 6, "offbeat": 4}, "T2": {"rest": 6, "offbeat": 4}, "T3": {"rest": 6, "offbeat": 4}, "T4": {"rest": 6, "offbeat": 4}},
+    "P12": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}, "probability": 0.36},
+    "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 9, "offbeat": 1}, "T4": {"rest": 9, "offbeat": 1}},
+    "P15": {"T1": {"rest": 10}, "T2": {"rest": 9, "offbeat": 1}, "T3": {"rest": 10}, "T4": {"rest": 9, "offbeat": 1}}
+  }
+}

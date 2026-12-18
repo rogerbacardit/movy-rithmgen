@@ -1,0 +1,37 @@
+{
+  "ticks_per_beat": 12,
+  "binary_slots": [0, 3, 6, 9],
+  "ternary_slots": [0, 4, 8],
+  "figures": {
+    "quarter":      {"name": "Negra",                "grid": "binary",  "hits": [1,0,0,0]},
+    "two_eighths":  {"name": "Dos corcheas",         "grid": "binary",  "hits": [1,0,1,0]},
+    "offbeat":      {"name": "Contratiempo",         "grid": "binary",  "hits": [0,0,1,0]},
+    "four_sixteen": {"name": "4 semicorcheas",       "grid": "binary",  "hits": [1,1,1,1]},
+    "eighth_2semi": {"name": "Corchea + 2 semi",     "grid": "binary",  "hits": [1,0,1,1]},
+    "2semi_eighth": {"name": "2 semi + corchea",     "grid": "binary",  "hits": [1,1,1,0]},
+    "syncopa":      {"name": "Sincopa",              "grid": "binary",  "hits": [1,1,0,1]},
+    "dotted_semi":  {"name": "Puntillo + semi",      "grid": "binary",  "hits": [1,0,0,1]},
+    "rest_3semi":   {"name": "Silencio + 3 semi",    "grid": "binary",  "hits": [0,1,1,1]},
+    "rest":         {"name": "Silencio",             "grid": "binary",  "hits": [0,0,0,0]},
+    "triplet":      {"name": "Tresillo",             "grid": "ternary", "hits": [1,1,1]},
+    "triplet_skip": {"name": "Tresillo saltado",     "grid": "ternary", "hits": [1,0,1]}
+  },
+  "pads": {
+    "P1":  {"note": 36, "name": "Kick",          "role": "anchor"},
+    "P2":  {"note": 38, "name": "Snare",         "role": "backbeat"},
+    "P3":  {"note": 39, "name": "Clap",          "role": "backbeat"},
+    "P4":  {"note": 37, "name": "Rim",           "role": "accent"},
+    "P5":  {"note": 42, "name": "Closed HH",     "role": "motion"},
+    "P6":  {"note": 46, "name": "Open HH",       "role": "motion"},
+    "P7":  {"note": 70, "name": "Shaker",        "role": "motion"},
+    "P8":  {"note": 41, "name": "Low Tom",       "role": "accent"},
+    "P9":  {"note": 45, "name": "Mid Tom",       "role": "accent"},
+    "P10": {"note": 48, "name": "Hi Tom",        "role": "accent"},
+    "P11": {"note": 49, "name": "Crash",         "role": "accent"},
+    "P12": {"note": 51, "name": "Ride",          "role": "accent"},
+    "P13": {"note": 56, "name": "Cowbell",       "role": "accent"},
+    "P14": {"note": 76, "name": "Woodblock",     "role": "accent"},
+    "P15": {"note": 54, "name": "Tambourine",    "role": "motion"},
+    "P16": {"note": 35, "name": "Sub 808",       "role": "anchor"}
+  }
+}

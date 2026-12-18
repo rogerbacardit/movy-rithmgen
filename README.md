@@ -1,0 +1,58 @@
+# RithmGen
+
+A musical **rhythm generator MIDI FX** for Ableton Move (Movy / Schwung). It is clocked by Move's transport and emits drum notes on its own: no input needed, no sounds inside. The instrument that follows it in the chain (Drum Rack, TR-8S kit, sampler...) makes the sound.
+
+It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 ... T4 = 4/4). Every drum pad gets one rhythmic figure per beat (quarter, two eighths, offbeat, syncopation, triplet...) chosen by a per-style rule engine, and hard musical invariants are enforced afterwards (kick on the one, snare/clap backbeat on 2 and 4, ghost notes only on the last 16th of beat 4, secondary percussion only near the end of the bar).
+
+## Controls
+
+| Control | Function |
+|---|---|
+| K1 | Density |
+| K2 | Variation (0 = fixed base groove) |
+| K3 | Triplet mix (binary to ternary) |
+| K4 | Style (French Touch / Industrial) |
+| Page 2 | Layers (1-4 complexity), Regen (new seed) |
+| 16 step LEDs | Read-only view of the generated bar: T1 \| T2 \| T3 \| T4 |
+
+Pads play and record normally. Nothing is selected or edited per instrument.
+
+## Styles
+
+- **French Touch / House**, 120 BPM, TR-909 Detroit style kit.
+- **Industrial / Alt-Rock**, 90 BPM, TR-8S FM style kit.
+
+Suggested BPM is only displayed; Move's tempo is never changed. Presets are plain JSON in [data/presets/](data/presets/).
+
+## Drum map
+
+P1 Kick 36, P2 Snare 38, P3 Clap 39, P4 Rim 37, P5 Closed HH 42, P6 Open HH 46, P7 Shaker 70, P8-P10 Toms 41/45/48, P11 Crash 49, P12 Ride 51, P13 Cowbell 56 (36% per bar), P14 Woodblock 76, P15 Tambourine 54, P16 Sub 808 35. See [data/figures.json](data/figures.json).
+
+## Repository layout
+
+```
+data/figures.json        figure catalog, 12 ticks/beat grid, pad map
+data/presets/*.json      style rules (weights per pad per beat, layer order)
+docs/SPEC.md             full technical spec, rules of thumb, step reference table
+tools/engine.py          Python reference engine (source of truth for the C port)
+test/test_engine.py      unit tests (invariants over many seeds)
+module.json              Move module manifest
+src/                     C DSP (to do)
+```
+
+## Status
+
+Spec, data, presets and the reference engine with tests are done. The C DSP port (`dsp.so`) is next, so there is nothing to install on the Move yet. Once built, installation will follow the other movy modules: copy the module folder to the Move's modules directory and restart.
+
+## Try the engine
+
+```bash
+python3 -m unittest discover -s test -v
+python3 - <<'PY'
+import sys; sys.path.insert(0, 'tools')
+import engine
+figures, presets = engine.load_data('.')
+for e in engine.generate_bar(presets['french_touch'], figures, seed=3):
+    print(e['tick'], e['pad'], e['velocity'])
+PY
+```

@@ -1,0 +1,42 @@
+{
+  "id": "rithmgen",
+  "name": "RithmGen",
+  "abbrev": "RGN",
+  "version": "0.1.0",
+  "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
+  "author": "movy",
+  "dsp": "dsp.so",
+  "api_version": 1,
+  "component_type": "midi_fx",
+  "capabilities": {
+    "chainable": true,
+    "component_type": "midi_fx",
+    "midi_in": true,
+    "midi_out": true,
+    "ui_hierarchy": {
+      "status_text_param": "status_text",
+      "levels": {
+        "root": {
+          "name": "RithmGen",
+          "knobs": ["density", "variation", "triplet", "style", "layers", "regen"],
+          "params": [
+            {"key": "density",   "label": "Density"},
+            {"key": "variation", "label": "Variation"},
+            {"key": "triplet",   "label": "Triplet mix"},
+            {"key": "style",     "label": "Style"},
+            {"key": "layers",    "label": "Layers"},
+            {"key": "regen",     "label": "Regen"}
+          ]
+        }
+      }
+    }
+  },
+  "params_spec": {
+    "density":   {"type": "float", "min": 0, "max": 1, "default": 0.5},
+    "variation": {"type": "float", "min": 0, "max": 1, "default": 0.3},
+    "triplet":   {"type": "float", "min": 0, "max": 1, "default": 0.0},
+    "style":     {"type": "enum",  "values": ["french_touch", "industrial"], "default": "french_touch"},
+    "layers":    {"type": "int",   "min": 1, "max": 4, "default": 4},
+    "regen":     {"type": "trigger", "note": "new seed"}
+  }
+}
