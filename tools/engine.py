@@ -1,7 +1,26 @@
 """Reference rules engine for RithmGen (pure stdlib)."""
 import json
 import os
-import random
+
+MASK64 = (1 << 64) - 1
+
+
+class Rng:
+    """Portable PRNG shared with the C port: FNV-1a 64 of the key string seeds splitmix64."""
+
+    def __init__(self, key):
+        h = 0xcbf29ce484222325
+        for b in key.encode("utf-8"):
+            h = ((h ^ b) * 0x100000001b3) & MASK64
+        self.state = h
+
+    def random(self):
+        self.state = (self.state + 0x9e3779b97f4a7c15) & MASK64
+        z = self.state
+        z = ((z ^ (z >> 30)) * 0xbf58476d1ce4e5b9) & MASK64
+        z = ((z ^ (z >> 27)) * 0x94d049bb133111eb) & MASK64
+        z ^= z >> 31
+        return (z >> 11) / 9007199254740992.0
 
 TICKS_PER_BEAT = 12
 BAR_TICKS = 48
@@ -73,13 +92,13 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
         prules = rules[pad]
         prob = prules.get("probability")
         if prob is not None:
-            if random.Random(f"{seed}:{bar_index}:{pad}:prob").random() >= prob:
+            if Rng(f"{seed}:{bar_index}:{pad}:prob").random() >= prob:
                 continue
         role = figures["pads"][pad]["role"]
         s = set()
         for b in range(4):
             weights = prules[f"T{b + 1}"]
-            rng = random.Random(f"{seed}:{bar_index}:{pad}:{b}")
+            rng = Rng(f"{seed}:{bar_index}:{pad}:{b}")
             base = _base_figure(weights)
             base_figs[(pad, b)] = base
             if rng.random() < (1 - variation):

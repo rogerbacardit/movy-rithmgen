@@ -1,0 +1,337 @@
+/*
+ * RithmGen: musical rhythm generator MIDI FX for Ableton Move (Schwung / Movy).
+ * C port of tools/engine.py: rg_generate_bar() reproduces engine.generate_bar exactly
+ * (same PRNG, same call order, same invariants). Clocked by host->get_beat_position().
+ * No allocation after create_instance, no file I/O (data embedded in rithmgen_data.h).
+ */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "host/midi_fx_api_v1.h"
+#include "host/plugin_api_v1.h"
+#include "rithmgen_data.h"
+
+#define TPB 12
+#define BAR_TICKS 48
+#define MAX_EV 256
+#define QN 256
+#define NPEND 128
+
+typedef struct { int tick, pad, vel; } rg_ev_t;
+
+/* ---------- PRNG: FNV-1a 64 of the key -> splitmix64 ---------- */
+typedef struct { uint64_t s; } rg_rng_t;
+static void rng_init(rg_rng_t *r, const char *key) {
+    uint64_t h = 0xcbf29ce484222325ULL;
+    for (const unsigned char *p = (const unsigned char *)key; *p; p++) { h ^= *p; h *= 0x100000001b3ULL; }
+    r->s = h;
+}
+static double rng_random(rg_rng_t *r) {
+    uint64_t z;
+    r->s += 0x9e3779b97f4a7c15ULL;
+    z = r->s;
+    z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
+    z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
+    z ^= z >> 31;
+    return (double)(z >> 11) / 9007199254740992.0;
+}
+
+static int base_figure(const rg_beat_t *b) {
+    int best = -1; double bw = 0; int i;
+    for (i = 0; i < b->n; i++) if (best < 0 || b->w[i] > bw) { best = b->fig[i]; bw = b->w[i]; }
+    return best;
+}
+static int pick(rg_rng_t *rng, const rg_beat_t *b, double density) {
+    double wv[RG_MAXFIG], total = 0.0, r, acc = 0.0; int i;
+    for (i = 0; i < b->n; i++) {
+        const rg_figure_t *f = &RG_FIGURES[b->fig[i]];
+        int sum = 0, k;
+        for (k = 0; k < f->nslots; k++) sum += f->hits[k];
+        double fill = (double)sum / (double)f->nslots;
+        wv[i] = b->w[i] * ((1 - density) * (1 - fill) + density * fill + 0.1);
+    }
+    for (i = 0; i < b->n; i++) total += wv[i];
+    r = rng_random(rng) * total;
+    for (i = 0; i < b->n; i++) { acc += wv[i]; if (r < acc) return b->fig[i]; }
+    return b->fig[b->n - 1];
+}
+static uint64_t fig_mask(int fid, int beat) {
+    const rg_figure_t *f = &RG_FIGURES[fid]; uint64_t m = 0; int k;
+    for (k = 0; k < f->nslots; k++)
+        if (f->hits[k]) m |= 1ULL << (beat * TPB + (f->ternary ? RG_TERNARY_SLOTS[k] : RG_BINARY_SLOTS[k]));
+    return m;
+}
+static int strength(int t) { return t % 12 == 0 ? 3 : (t % 6 == 0 ? 2 : (t % 3 == 0 ? 1 : 0)); }
+static int popc(uint64_t m) { int n = 0; while (m) { n += (int)(m & 1); m >>= 1; } return n; }
+
+/* Reproduces engine.generate_bar. Returns number of events (sorted by tick, then pad string). */
+static int rg_generate_bar(int pi, double density, double variation, int layers, double triplet,
+                           int seed, int bar_index, rg_ev_t ev_out[]) {
+    const rg_preset_t *P = &RG_PRESETS[pi];
+    uint64_t ticks[17]; int present[17], base_q[17][4]; int pad, g, k, b;
+    char key[64];
+    memset(ticks, 0, sizeof ticks); memset(present, 0, sizeof present);
+    memset(base_q, 0, sizeof base_q);
+    int ng = layers < P->ngroups ? layers : P->ngroups;
+    for (g = 0; g < ng; g++) for (k = 0; k < P->group_n[g]; k++) {
+        pad = P->group[g][k];
+        const rg_rule_t *R = &P->rules[pad];
+        if (!R->has_rules) continue;
+        if (R->has_prob) {
+            rg_rng_t pr; snprintf(key, sizeof key, "%d:%d:P%d:prob", seed, bar_index, pad); rng_init(&pr, key);
+            if (rng_random(&pr) >= R->prob) continue;
+        }
+        uint64_t s = 0;
+        for (b = 0; b < 4; b++) {
+            const rg_beat_t *W = &R->beat[b]; rg_rng_t rng; int fid, base;
+            snprintf(key, sizeof key, "%d:%d:P%d:%d", seed, bar_index, pad, b); rng_init(&rng, key);
+            base = base_figure(W);
+            base_q[pad][b] = (strcmp(RG_FIGURES[base].id, "quarter") == 0);
+            if (rng_random(&rng) < (1 - variation)) fid = base;
+            else fid = pick(&rng, W, density);
+            if (RG_PAD_MOTION[pad] && rng_random(&rng) < triplet) {
+                const char *want = rng_random(&rng) < 0.5 ? "triplet" : "triplet_skip"; int j;
+                fid = base;
+                for (j = 0; j < RG_NFIG; j++) if (!strcmp(RG_FIGURES[j].id, want)) fid = j;
+            }
+            s |= fig_mask(fid, b);
+        }
+        ticks[pad] = s; present[pad] = 1;
+    }
+    /* invariants */
+    if (present[1]) ticks[1] |= 1ULL;
+    else if (present[16]) ticks[16] |= 1ULL;
+    if (present[2]) ticks[2] = (ticks[2] & (1ULL << 45)) | (1ULL << 12) | (1ULL << 36);
+    if (present[3]) {
+        uint64_t keep = ticks[3] & (1ULL << 45);
+        if (base_q[3][1]) keep |= 1ULL << 12;
+        if (base_q[3][3]) keep |= 1ULL << 36;
+        ticks[3] = keep;
+    }
+    {
+        static const int noearly[] = { 4, 8, 9, 10, 11, 12, 13, 14 }; int i;
+        for (i = 0; i < 8; i++) {
+            pad = noearly[i];
+            if (!present[pad]) continue;
+            uint64_t m = ticks[pad] & ~((1ULL << 24) - 1);
+            if (pad == 11 && (ticks[pad] & 1ULL)) m |= 1ULL;
+            ticks[pad] = m;
+        }
+    }
+    if (present[1] && popc(ticks[1]) > 6) {
+        int cand[BAR_TICKS], n = 0, i, j, t; uint64_t m = 1ULL;
+        for (t = 1; t < BAR_TICKS; t++) if (ticks[1] >> t & 1) cand[n++] = t;
+        for (i = 1; i < n; i++) {                       /* sort by (-strength, t) */
+            int v = cand[i];
+            for (j = i - 1; j >= 0 && (strength(cand[j]) < strength(v) || (strength(cand[j]) == strength(v) && cand[j] > v)); j--) cand[j + 1] = cand[j];
+            cand[j + 1] = v;
+        }
+        for (i = 0; i < 5 && i < n; i++) m |= 1ULL << cand[i];
+        ticks[1] = m;
+    }
+    if (present[5] && present[6]) ticks[5] &= ~ticks[6];
+    /* events, sorted by (tick, "P<n>" string order) */
+    static const int pad_order[16] = { 1, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 9 };
+    int n = 0, t, i;
+    for (t = 0; t < BAR_TICKS; t++) for (i = 0; i < 16; i++) {
+        pad = pad_order[i];
+        if (!present[pad] || !(ticks[pad] >> t & 1)) continue;
+        int v;
+        if ((pad == 2 || pad == 3) && t == 45) v = P->vel_ghost;
+        else if (t % TPB == 0) v = P->vel_down;
+        else v = P->vel_normal;
+        if (v < 1) { v = 1; }
+        if (v > 127) { v = 127; }
+        if (n < MAX_EV) { ev_out[n].tick = t; ev_out[n].pad = pad; ev_out[n].vel = v; n++; }
+    }
+    return n;
+}
+
+/* ---------- parameters ---------- */
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_BPM, NP };
+typedef struct { const char *key, *name, *tag; int lo, hi, def; } prm_t;
+static const prm_t PRM[NP] = {
+    { "density",   "Density",    "DENS", 0, 100, 50 },
+    { "variation", "Variation",  "VAR",  0, 100, 30 },
+    { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 },
+    { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
+    { "layers",    "Layers",     "LAYR", 1, 4, 4 },
+    { "regen",     "Regen",      "NEW",  0, 1, 0 },
+    { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },
+};
+static const char *const STYLE_SHORT[RG_NPRESET] = { "FT", "IND" };
+
+typedef struct { int note, due; } pend_t;
+typedef struct {
+    int v[NP];
+    int seed;
+    rg_ev_t ev[MAX_EV]; int nev; int cur_bar;
+    int l_pi, l_dens, l_var, l_trip, l_layers;       /* latched at bar start */
+    int last_tick;                                   /* -2 = invalid / stopped */
+    double free_beat;
+    pend_t pend[NPEND]; int npend;
+    uint8_t q[QN][3]; int qh, qt;
+    unsigned st_seq; char st[40];
+} inst_t;
+
+static const midi_fx_api_v1_t g_api;
+static const host_api_v1_t *g_host;
+
+static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
+static void update_status(inst_t *I) {
+    snprintf(I->st, sizeof I->st, "%s %dBPM L%d", STYLE_SHORT[I->v[P_STYLE]], RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS]);
+    I->st_seq++;
+}
+static void push(inst_t *I, int st, int d1, int d2) {
+    int nx = (I->qt + 1) % QN; if (nx == I->qh) return;
+    I->q[I->qt][0] = (uint8_t)st; I->q[I->qt][1] = (uint8_t)d1; I->q[I->qt][2] = (uint8_t)d2; I->qt = nx;
+}
+static int drain(inst_t *I, uint8_t out[][3], int lens[], int max) {
+    int n = 0;
+    while (I->qh != I->qt && n < max) { memcpy(out[n], I->q[I->qh], 3); lens[n] = 3; n++; I->qh = (I->qh + 1) % QN; }
+    return n;
+}
+static void flush_pending(inst_t *I) {
+    int i; for (i = 0; i < I->npend; i++) push(I, 0x89, I->pend[i].note, 0);
+    I->npend = 0;
+}
+static void set_value(inst_t *I, int i, int val) {
+    val = clampi(val, PRM[i].lo, PRM[i].hi);
+    if (i == P_REGEN) { I->seed++; I->v[i] = 0; return; }
+    if (i == P_BPM) return;
+    I->v[i] = val;
+    if (i == P_STYLE || i == P_LAYERS) { I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm; update_status(I); }
+}
+static void latch_bar(inst_t *I, int bar) {
+    I->l_pi = I->v[P_STYLE]; I->l_dens = I->v[P_DENS]; I->l_var = I->v[P_VAR]; I->l_trip = I->v[P_TRIP]; I->l_layers = I->v[P_LAYERS];
+    I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar, I->ev);
+    I->cur_bar = bar;
+}
+static void emit_tick(inst_t *I, int tick) {
+    int bar = tick / BAR_TICKS, bt = tick % BAR_TICKS, i, j;
+    for (i = 0; i < I->npend; ) {                       /* note-offs due now (or earlier) */
+        if (I->pend[i].due <= tick) { push(I, 0x89, I->pend[i].note, 0); I->pend[i] = I->pend[--I->npend]; } else i++;
+    }
+    if (bar != I->cur_bar) latch_bar(I, bar);
+    for (i = 0; i < I->nev; i++) {
+        if (I->ev[i].tick != bt) continue;
+        int note = RG_PAD_NOTE[I->ev[i].pad], pad = I->ev[i].pad;
+        int len = (pad == 6 || pad == 11 || pad == 12 || pad == 16) ? 6 : 3;
+        for (j = 0; j < I->npend; j++) if (I->pend[j].note == note) {   /* retrigger: release first */
+            push(I, 0x89, note, 0); I->pend[j] = I->pend[--I->npend]; break;
+        }
+        if (I->npend >= NPEND) continue;
+        push(I, 0x99, note, I->ev[i].vel);
+        I->pend[I->npend].note = note; I->pend[I->npend].due = tick + len; I->npend++;
+    }
+}
+
+static void *rg_create(const char *dir, const char *cfg) {
+    inst_t *I = (inst_t *)calloc(1, sizeof *I); int i;
+    (void)dir; (void)cfg;
+    if (!I) return NULL;
+    for (i = 0; i < NP; i++) I->v[i] = PRM[i].def;
+    I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm;
+    I->seed = 1; I->cur_bar = -1; I->last_tick = -2;
+    update_status(I);
+    return I;
+}
+static void rg_destroy(void *p) { free(p); }
+
+static int rg_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int lens[], int max) {
+    (void)p;
+    if (len < 1 || len > 3 || max < 1) return 0;
+    memset(out[0], 0, 3); memcpy(out[0], m, (size_t)len); lens[0] = len;
+    return 1;
+}
+
+static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], int max) {
+    inst_t *I = (inst_t *)p; double beat = -1.0;
+    if (!I) return 0;
+    if (g_host && g_host->get_beat_position) beat = g_host->get_beat_position();
+    else if (g_host && g_host->get_clock_status && g_host->get_clock_status() == MOVE_CLOCK_STATUS_RUNNING) {
+        double bpm = 120.0;
+        if (g_host->get_bpm) { double b = (double)g_host->get_bpm(); if (b > 20.0 && b < 400.0) bpm = b; }
+        I->free_beat += (double)frames / (double)(sr > 0 ? sr : 44100) * bpm / 60.0;
+        beat = I->free_beat;
+    } else I->free_beat = 0;
+    if (beat < 0.0) {                                   /* transport stopped */
+        flush_pending(I); I->last_tick = -2; I->cur_bar = -1;
+    } else {
+        int tp = (int)floor(beat * TPB + 1e-6);
+        if (I->last_tick == -2 || tp < I->last_tick) I->last_tick = tp - 1;   /* start / loop jump: resync */
+        if (tp - I->last_tick > TPB) I->last_tick = tp - TPB;                 /* cap catch-up */
+        while (I->last_tick < tp) { I->last_tick++; emit_tick(I, I->last_tick); }
+    }
+    return drain(I, out, lens, max);
+}
+
+#define RET(...) return snprintf(buf, (size_t)len, __VA_ARGS__)
+static void rg_set(void *p, const char *k, const char *v) {
+    inst_t *I = (inst_t *)p; int i;
+    if (!I || !k || !v) return;
+    for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
+        int val = atoi(v);
+        if (i == P_STYLE) { int j; for (j = 0; j < RG_NPRESET; j++) if (!strcmp(v, RG_PRESETS[j].id)) val = j; }
+        set_value(I, i, val); return;
+    }
+}
+
+static int copy_str(char *buf, int len, const char *s) { int n = (int)strlen(s); if (n >= len) return -1; memcpy(buf, s, (size_t)n + 1); return n; }
+
+static int rg_get(void *p, const char *k, char *buf, int len) {
+    inst_t *I = (inst_t *)p; int i;
+    if (!I || !k || !buf || len <= 0) return -1;
+    if (!strncmp(k, "debug_bar:", 10)) {
+        char id[40]; int seed, bar, layers, pi = -1, n, j; double d, v, t; rg_ev_t ev[MAX_EV]; int pos = 0;
+        if (sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf", id, &seed, &bar, &layers, &d, &v, &t) != 7) return -1;
+        for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
+        if (pi < 0) return -1;
+        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, ev);
+        buf[0] = 0;
+        for (j = 0; j < n; j++) {
+            int w = snprintf(buf + pos, (size_t)(len - pos), "%s%d:%d:%d", j ? " " : "", ev[j].tick, ev[j].pad, ev[j].vel);
+            if (w < 0 || w >= len - pos) return -1;
+            pos += w;
+        }
+        return pos;
+    }
+    for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
+        if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
+        RET("%d", I->v[i]);
+    }
+    if (!strcmp(k, "status_text")) RET("%u:%s", I->st_seq, I->st);
+    if (!strcmp(k, "ui_hierarchy")) {
+        return copy_str(buf, len,
+        "{\"status_text_param\":\"status_text\",\"levels\":{\"root\":{\"name\":\"RithmGen\","
+        "\"knobs\":[\"density\",\"variation\",\"triplet\",\"style\"],"
+        "\"params\":[{\"level\":\"page2\",\"label\":\"More\"}]},"
+        "\"page2\":{\"name\":\"RithmGen 2\",\"knobs\":[\"layers\",\"regen\"],"
+        "\"params\":[{\"key\":\"layers\"},{\"key\":\"regen\"}]}}}");
+    }
+    if (!strcmp(k, "chain_params")) {
+        int n = snprintf(buf, (size_t)len, "[");
+        for (i = 0; i < NP && n < len; i++) {
+            const prm_t *q = &PRM[i];
+            n += snprintf(buf + n, (size_t)(len - n), "%s{\"key\":\"%s\",\"name\":\"%s\",\"short_name\":\"%s\",", i ? "," : "", q->key, q->name, q->tag);
+            if (i == P_STYLE) {
+                int j;
+                n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"enum\",\"options_as_string\":true,\"options\":[");
+                for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", RG_PRESETS[j].id);
+                n += snprintf(buf + n, (size_t)(len - n), "],\"short_options\":[");
+                for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", STYLE_SHORT[j]);
+                n += snprintf(buf + n, (size_t)(len - n), "],\"peek\":false,\"default\":%d}", q->def);
+            } else n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s}", q->lo, q->hi, q->def, i == P_BPM ? ",\"readonly\":true" : "");
+        }
+        if (n < len) n += snprintf(buf + n, (size_t)(len - n), "]");
+        return n < len ? n : -1;
+    }
+    return -1;
+}
+
+static const midi_fx_api_v1_t g_api = {
+    .api_version = MIDI_FX_API_VERSION, .create_instance = rg_create, .destroy_instance = rg_destroy,
+    .process_midi = rg_process, .tick = rg_tick, .set_param = rg_set, .get_param = rg_get
+};
+midi_fx_api_v1_t *move_midi_fx_init(const struct host_api_v1 *host) { g_host = host; return (midi_fx_api_v1_t *)&g_api; }

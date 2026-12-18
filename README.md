@@ -37,12 +37,21 @@ docs/SPEC.md             full technical spec, rules of thumb, step reference tab
 tools/engine.py          Python reference engine (source of truth for the C port)
 test/test_engine.py      unit tests (invariants over many seeds)
 module.json              Move module manifest
-src/                     C DSP (to do)
+src/                     C DSP (rithmgen.c + generated rithmgen_data.h)\ntools/gen_*.py           regenerate the C data header and golden test vectors
 ```
 
 ## Status
 
-Spec, data, presets and the reference engine with tests are done. The C DSP port (`dsp.so`) is next, so there is nothing to install on the Move yet. Once built, installation will follow the other movy modules: copy the module folder to the Move's modules directory and restart.
+Spec, data, presets, the Python reference engine and the C DSP are done. The C port reproduces the Python engine exactly (3456 golden cases) and passes a host smoke test (`make test`). Not yet tested by ear on a real Move.
+
+## Install
+
+```bash
+make arm      # needs aarch64-linux-gnu-gcc; builds build/stage/rithmgen/
+scp -r build/stage/rithmgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/
+```
+
+Restart the Move, then add RithmGen as a MIDI FX on a drum track. It follows Move's transport and plays on MIDI channel 10 (notes 35-76).
 
 ## Try the engine
 

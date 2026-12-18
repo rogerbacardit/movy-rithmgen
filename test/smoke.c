@@ -1,0 +1,179 @@
+/* Host test: dlopen RithmGen; golden comparison against tools/engine.py, clocked run, stop, regen, passthrough. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <dlfcn.h>
+#include "host/midi_fx_api_v1.h"
+#include "host/plugin_api_v1.h"
+
+static int fails, checks;
+#define CHECK(c, ...) do { checks++; if (!(c)) { fails++; if (fails < 30) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } } while (0)
+static midi_fx_api_v1_t *A; static void *S;
+static double g_beat = -1.0;
+static double fake_beat(void) { return g_beat; }
+static char *gp(const char *k) { static char b[16384]; b[0] = 0; A->get_param(S, k, b, sizeof b); return b; }
+static void sp(const char *k, const char *v) { A->set_param(S, k, v); }
+
+typedef struct { int tick, note, vel, on; } rec_t;
+static rec_t R[20000]; static int NR;
+static int onstate[128];
+
+/* run `bars` bars at 120 BPM in 128-frame blocks starting at beat `b0`; records every emitted message with the tick it landed in */
+static void run(double b0, int bars) {
+    const double bpb = 128.0 / 44100.0 * 120.0 / 60.0;
+    double b = b0;
+    double end = b0 + bars * 4.0;
+    uint8_t o[MIDI_FX_MAX_OUT_MSGS][3]; int l[MIDI_FX_MAX_OUT_MSGS];
+    while (b < end) {
+        g_beat = b;
+        int n = A->tick(S, 128, 44100, o, l, MIDI_FX_MAX_OUT_MSGS), i;
+        CHECK(n <= MIDI_FX_MAX_OUT_MSGS, "too many msgs");
+        for (i = 0; i < n; i++) {
+            int on = (o[i][0] == 0x99 && o[i][2]);
+            CHECK(on || o[i][0] == 0x89, "unexpected status %02X", o[i][0]);
+            if (NR < 20000) { R[NR].tick = (int)(b * 12 + 1e-6); R[NR].note = o[i][1]; R[NR].vel = o[i][2]; R[NR].on = on; NR++; }
+            if (on) { CHECK(onstate[o[i][1]] == 0, "double note-on %d", o[i][1]); onstate[o[i][1]] = 1; }
+            else { CHECK(onstate[o[i][1]] == 1, "stray note-off %d", o[i][1]); onstate[o[i][1]] = 0; }
+        }
+        b += bpb;
+    }
+}
+static int allclear(void) { int i; for (i = 0; i < 128; i++) if (onstate[i]) return 0; return 1; }
+
+static int parse_events(const char *s, int tick0, int *t, int *pad, int *vel) {
+    int n = 0; (void)tick0;
+    while (*s) {
+        int a, b, c, k;
+        if (sscanf(s, "%d:%d:%d%n", &a, &b, &c, &k) != 3) break;
+        t[n] = a; pad[n] = b; vel[n] = c; n++; s += k; while (*s == ' ') s++;
+    }
+    return n;
+}
+static int pad_note[17] = {0, 36, 38, 39, 37, 42, 46, 70, 41, 45, 48, 49, 51, 56, 76, 54, 35};
+
+int main(int argc, char **argv) {
+    static host_api_v1_t host; FILE *f; static char line[16384]; int gl = 0, gfail = 0;
+    if (argc < 2) return 2;
+    void *h = dlopen(argv[1], RTLD_NOW); if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
+    midi_fx_init_fn init = (midi_fx_init_fn)dlsym(h, MIDI_FX_INIT_SYMBOL);
+    host.get_beat_position = fake_beat;
+    A = init(&host); S = A->create_instance(".", NULL); CHECK(S != NULL, "create");
+
+    /* (a) golden */
+    f = fopen("test/golden.txt", "r"); if (!f) { printf("no test/golden.txt\n"); return 1; }
+    while (fgets(line, sizeof line, f)) {
+        char pre[40], d[16], v[16], t[16], key[256], *bar_, *exp; int seed, bar, layers, k;
+        size_t ln = strlen(line); while (ln && (line[ln - 1] == '\n' || line[ln - 1] == '\r')) line[--ln] = 0;
+        if (sscanf(line, "%39s %d %d %d %15s %15s %15s |%n", pre, &seed, &bar, &layers, d, v, t, &k) != 7) { CHECK(0, "bad golden line %d", gl); continue; }
+        (void)bar_;
+        exp = line + k; while (*exp == ' ') exp++;
+        snprintf(key, sizeof key, "debug_bar:%s:%d:%d:%d:%s:%s:%s", pre, seed, bar, layers, d, v, t);
+        gl++;
+        if (strcmp(gp(key), exp) != 0) { gfail++; CHECK(0, "golden mismatch: %s\n  want: %s\n  got:  %s", key, exp, gp(key)); }
+    }
+    fclose(f);
+    CHECK(gl > 3000, "golden lines %d", gl);
+
+    /* (b) clocked run, french_touch seed 1, density 50 var 30 trip 0 layers 4: events land on the right ticks */
+    {
+        int t[256], pad[256], vel[256], n, bar, i, j, ons = 0, offs = 0;
+        sp("variation", "0"); sp("style", "french_touch"); sp("layers", "4"); sp("density", "50"); sp("triplet", "0");
+        NR = 0; memset(onstate, 0, sizeof onstate);
+        run(0.0, 4);
+        for (bar = 0; bar < 3; bar++) {   /* bar 3 is cut short by the loop end (note-offs); check bars 0..2 */
+            char key[128]; snprintf(key, sizeof key, "debug_bar:french_touch:1:%d:4:0.5:0.0:0.0", bar);
+            n = parse_events(gp(key), 0, t, pad, vel);
+            CHECK(n > 0, "events in bar %d", bar);
+            for (i = 0; i < n; i++) {
+                int found = 0;
+                for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == bar * 48 + t[i] && R[j].note == pad_note[pad[i]] && R[j].vel == vel[i]) found++;
+                CHECK(found == 1, "bar %d tick %d pad %d expected once, found %d", bar, t[i], pad[i], found);
+            }
+        }
+        for (j = 0; j < NR; j++) { if (R[j].on) ons++; else offs++; }
+        run(16.0, 1); (void)offs; /* settle; then stop */
+        g_beat = -1.0; { uint8_t o[16][3]; int l[16], k, nn = A->tick(S, 128, 44100, o, l, 16);
+            for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0; else CHECK(0, "note-on on stop"); }
+        { uint8_t o[16][3]; int l[16], k, nn; for (k = 0; k < 4; k++) { nn = A->tick(S, 128, 44100, o, l, 16); for (i = 0; i < nn; i++) if (o[i][0] == 0x89) onstate[o[i][1]] = 0; } }
+        CHECK(ons > 20, "note-ons %d", ons);
+        CHECK(allclear(), "(c) stop must release everything");
+    }
+    /* every note-on had exactly one off 3 or 6 ticks later is enforced via onstate; check hat length explicitly */
+    {
+        int j, k, ok = 1;
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].note == 42) {
+            for (k = j + 1; k < NR; k++) if (!R[k].on && R[k].note == 42) { if (R[k].tick - R[j].tick != 3) ok = 0; break; }
+        }
+        CHECK(ok, "closed hat length is 3 ticks");
+    }
+
+    /* (c) stop in the middle of notes: onset then stop releases */
+    {
+        uint8_t o[16][3]; int l[16], n, i, any = 0;
+        sp("variation", "0"); memset(onstate, 0, sizeof onstate);
+        g_beat = 0.0; n = A->tick(S, 128, 44100, o, l, 16);
+        for (i = 0; i < n; i++) if (o[i][0] == 0x99) { onstate[o[i][1]] = 1; any = 1; }
+        CHECK(any, "note-ons at tick 0");
+        g_beat = -1.0; n = A->tick(S, 128, 44100, o, l, 16);
+        for (i = 0; i < n; i++) if (o[i][0] == 0x89) onstate[o[i][1]] = 0;
+        CHECK(allclear(), "stop releases pending notes");
+    }
+
+    /* (e) variation 0: bars repeat identically (apart from the bar_index-seeded probability pads, none in P1..) */
+    {
+        int i, same = 1, diff = 0; sp("variation", "0"); sp("triplet", "0"); sp("style", "french_touch"); sp("layers", "2");
+        NR = 0; memset(onstate, 0, sizeof onstate);
+        run(0.0, 3);
+        for (i = 0; i < NR; i++) if (R[i].on && R[i].tick < 48) {
+            int j, c = 0; for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == R[i].tick + 48 && R[j].note == R[i].note && R[j].vel == R[i].vel) c++;
+            if (c != 1) same = 0;
+        }
+        (void)diff;
+        CHECK(same, "variation 0: bar 1 equals bar 0");
+        g_beat = -1.0; { uint8_t o[16][3]; int l[16]; A->tick(S, 128, 44100, o, l, 16); } memset(onstate, 0, sizeof onstate);
+    }
+
+    /* (d) regen changes the seed so the next bar differs at variation 100 */
+    {
+        char b0[1024], b1[1024]; int differ = 0, s;
+        sp("variation", "100"); sp("density", "50"); sp("layers", "4");
+        for (s = 0; s < 6 && !differ; s++) {
+            char k0[128], k1[128]; int sd = s + 1;
+            snprintf(k0, sizeof k0, "debug_bar:french_touch:%d:0:4:0.5:1.0:0.0", sd);
+            snprintf(k1, sizeof k1, "debug_bar:french_touch:%d:0:4:0.5:1.0:0.0", sd + 1);
+            strcpy(b0, gp(k0)); strcpy(b1, gp(k1)); if (strcmp(b0, b1)) differ = 1;
+        }
+        CHECK(differ, "different seeds give different bars");
+        /* live: run bar 0 with seed, regen, then compare bar 1 with a fresh seed-2 bar 1 */
+        {
+            int i, j, t2[256], p2[256], v2[256], n2; char key[128];
+            NR = 0; memset(onstate, 0, sizeof onstate);
+            run(0.0, 1);                                  /* bar 0 under seed 1 (nothing from bar 1 yet) */
+            sp("regen", "1");
+            run(4.0, 1);                                  /* bar 1: seed 2 */
+            snprintf(key, sizeof key, "debug_bar:french_touch:2:1:4:0.5:1.0:0.0");
+            n2 = parse_events(gp(key), 0, t2, p2, v2);
+            for (i = 0; i < n2; i++) {
+                int found = 0; for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48 + t2[i] && R[j].note == pad_note[p2[i]]) found++;
+                CHECK(found == 1, "after regen bar 1 uses seed 2 (tick %d pad %d)", t2[i], p2[i]);
+            }
+            g_beat = -1.0; { uint8_t o[16][3]; int l[16]; A->tick(S, 128, 44100, o, l, 16); } memset(onstate, 0, sizeof onstate);
+        }
+    }
+
+    /* (f) passthrough */
+    {
+        uint8_t m[3] = { 0x90, 60, 100 }, o[4][3]; int l[4], n;
+        n = A->process_midi(S, m, 3, o, l, 4);
+        CHECK(n == 1 && l[0] == 3 && !memcmp(o[0], m, 3), "note passes unchanged");
+        m[0] = 0xF8; n = A->process_midi(S, m, 1, o, l, 4);
+        CHECK(n == 1 && l[0] == 1 && o[0][0] == 0xF8, "clock passes");
+    }
+    /* metadata */
+    CHECK(strstr(gp("chain_params"), "\"key\":\"style\"") && strstr(gp("ui_hierarchy"), "page2"), "metadata");
+    CHECK(strstr(gp("status_text"), "BPM") != NULL, "status_text %s", gp("status_text"));
+    CHECK(atoi(gp("bpm_hint")) > 0, "bpm_hint");
+    A->destroy_instance(S);
+    printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
+    return fails ? 1 : 0;
+}

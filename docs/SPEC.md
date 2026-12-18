@@ -252,8 +252,8 @@ Backbeat check: snare on T2 and T4 lights step 5 and step 13 (tick 12 and tick 3
 ## 12. Roadmap and repository status
 
 1. DONE: Python reference engine (`tools/engine.py`) with unit tests (`test/test_engine.py`): data validation, determinism, hard invariants over 200 seeds x both presets x all layer/density/variation/triplet settings.
-2. NEXT: C DSP port (`src/`, `dsp.so`, `api_version` 1) implementing the same rule engine on the Move clock. The Python engine is the reference: the C port must produce identical events for the same seed.
-3. NEXT: Move UI: 4 encoders on page 1 (Density, Variation, Triplet mix, Style); Layers and Regen on page 2; step LEDs read-only.
+2. DONE: C DSP port (`src/`, `dsp.so`, `api_version` 1) implementing the same rule engine on the Move clock. The Python engine is the reference: the C port must produce identical events for the same seed.
+3. NEXT: listening tests on the Move and UI polish: 4 encoders on page 1 (Density, Variation, Triplet mix, Style); Layers and Regen on page 2; step LEDs read-only.
 
 ---
 
