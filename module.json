@@ -14,9 +14,6 @@
     "midi_in": true,
     "midi_out": true,
     "ui_hierarchy": {
-      "pad_layout": "drums",
-      "pad_leds_param": "pad_leds",
-      "step_leds_param": "step_leds",
       "status_text_param": "status_text",
       "levels": {
         "root": {

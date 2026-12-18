@@ -341,7 +341,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
     if (!strcmp(k, "status_text")) RET("%u:%s", I->st_seq, I->st);
     if (!strcmp(k, "ui_hierarchy")) {
         return copy_str(buf, len,
-        "{\"pad_layout\":\"drums\",\"pad_leds_param\":\"pad_leds\",\"step_leds_param\":\"step_leds\",\"status_text_param\":\"status_text\",\"levels\":{\"root\":{\"name\":\"RithmGen\","
+        "{\"status_text_param\":\"status_text\",\"levels\":{\"root\":{\"name\":\"RithmGen\","
         "\"knobs\":[\"density\",\"variation\",\"triplet\",\"style\"],"
         "\"params\":[{\"level\":\"page2\",\"label\":\"More\"}]},"
         "\"page2\":{\"name\":\"RithmGen 2\",\"knobs\":[\"layers\",\"regen\"],"
