@@ -12,17 +12,31 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | K2 | Variation (0 = fixed base groove) |
 | K3 | Triplet mix (binary to ternary) |
 | K4 | Style (French Touch / Industrial) |
-| Page 2 | Layers (1-4 complexity), Regen (new seed) |
+| Page 2 | Layers (1-4 complexity), Regen (new seed), Swap (Off/On) |
 | Pad + step LEDs | Pattern view, one colour per instrument: kick red, snare blue, clap light blue, rim violet, closed hat yellow, open hat amber, shaker lime, tambourine green, toms orange, crash/ride white, cowbell/woodblock magenta, sub 808 dark red. Pads (rack notes 36-67): bright colour = plays in this bar, dim same colour = in the kit but silent. The 16 steps show the main instrument hitting each step; white = playhead on an empty step |
 
 Pads play and record normally. Nothing is selected or edited per instrument.
 
 ## Styles
 
-- **French Touch / House**, 120 BPM, TR-909 Detroit style kit.
-- **Industrial / Alt-Rock**, 90 BPM, TR-8S FM style kit.
+Eight styles on the Style knob. Each brings its own Density, Variation, Triplet and Layers (you can still move them by hand).
 
-Suggested BPM is only displayed; Move's tempo is never changed. Presets are plain JSON in [data/presets/](data/presets/).
+| Style | BPM | Character |
+|---|---|---|
+| French Touch / House | 120 | TR-909 Detroit, four on the floor |
+| Industrial / Alt-Rock | 90 | FM kit, heavy and sparse |
+| Pop-Rock Alternativo | 100 | kick 1 and 3 with a push, snare 2 and 4, eighth hats |
+| Minimal | 118 | very sparse, lots of space |
+| Full / Big Beat | 128 | busy: 16th hats, shaker, toms, triplets |
+| Jazz Fusion | 112 | swung ride, foot hat, comping kick, ghost snares |
+| Bossa Nova | 120 | rim clave, surdo-like kick, no backbeat |
+| Experimental | 100 | odd syncopation, active toms and cowbell |
+
+Suggested BPM is only displayed; Move's tempo is never changed. Presets are plain JSON in [data/presets/](data/presets/). Jazz, Bossa and Experimental turn off the backbeat/kick-on-one rules through per-preset `invariants` flags.
+
+## Swap (page 2)
+
+Same pattern, different pads: every sound except kick and sub moves 16 notes up to the second pad bank (snare 38 to 54, hats 42 to 58...), so you can play the original pads against the generated groove. Pad colours follow.
 
 ## Drum map
 

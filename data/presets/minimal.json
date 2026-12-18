@@ -1,0 +1,29 @@
+{
+  "id": "minimal",
+  "name": "Minimal",
+  "suggested_bpm": 118,
+  "kit": "TR-8S 909",
+  "swing_default": 0.0,
+  "defaults": {"density": 25, "variation": 20, "triplet": 0, "layers": 2},
+  "invariants": {"kick_downbeat": true, "backbeat": true, "accent_early": false, "max_kick": 6},
+  "layer_order": [["P1", "P16"], ["P3"], ["P5"], ["P4", "P7"]],
+  "accent_velocity": {"beat_downbeat": 100, "normal": 72, "ghost": 45},
+  "rules": {
+    "P1": {"T1": {"quarter": 10}, "T2": {"rest": 6, "quarter": 4}, "T3": {"quarter": 7, "rest": 3}, "T4": {"rest": 6, "offbeat": 3, "quarter": 1}},
+    "P16": {"T1": {"rest": 6, "quarter": 4}, "T2": {"rest": 10}, "T3": {"rest": 7, "offbeat": 3}, "T4": {"rest": 10}},
+    "P2": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P3": {"T1": {"rest": 10}, "T2": {"quarter": 10}, "T3": {"rest": 10}, "T4": {"quarter": 10}},
+    "P4": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 8, "offbeat": 2}, "T4": {"rest": 7, "offbeat": 3}},
+    "P5": {"T1": {"offbeat": 6, "rest": 4}, "T2": {"rest": 6, "offbeat": 4}, "T3": {"offbeat": 6, "rest": 4}, "T4": {"rest": 6, "offbeat": 4}},
+    "P6": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P7": {"T1": {"rest": 10}, "T2": {"rest": 8, "offbeat": 2}, "T3": {"rest": 10}, "T4": {"rest": 8, "offbeat": 2}},
+    "P8": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P9": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P10": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P11": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P12": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P15": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}}
+  }
+}

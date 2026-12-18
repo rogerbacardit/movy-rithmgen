@@ -99,17 +99,21 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         }
         ticks[pad] = s; present[pad] = 1;
     }
-    /* invariants */
-    if (present[1]) ticks[1] |= 1ULL;
-    else if (present[16]) ticks[16] |= 1ULL;
-    if (present[2]) ticks[2] = (ticks[2] & (1ULL << 45)) | (1ULL << 12) | (1ULL << 36);
-    if (present[3]) {
-        uint64_t keep = ticks[3] & (1ULL << 45);
-        if (base_q[3][1]) keep |= 1ULL << 12;
-        if (base_q[3][3]) keep |= 1ULL << 36;
-        ticks[3] = keep;
+    /* invariants (per-preset flags) */
+    if (P->inv_kick) {
+        if (present[1]) ticks[1] |= 1ULL;
+        else if (present[16]) ticks[16] |= 1ULL;
     }
-    {
+    if (P->inv_back) {
+        if (present[2]) ticks[2] = (ticks[2] & (1ULL << 45)) | (1ULL << 12) | (1ULL << 36);
+        if (present[3]) {
+            uint64_t keep = ticks[3] & (1ULL << 45);
+            if (base_q[3][1]) keep |= 1ULL << 12;
+            if (base_q[3][3]) keep |= 1ULL << 36;
+            ticks[3] = keep;
+        }
+    }
+    if (!P->inv_early) {
         static const int noearly[] = { 4, 8, 9, 10, 11, 12, 13, 14 }; int i;
         for (i = 0; i < 8; i++) {
             pad = noearly[i];
@@ -119,15 +123,15 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
             ticks[pad] = m;
         }
     }
-    if (present[1] && popc(ticks[1]) > 6) {
-        int cand[BAR_TICKS], n = 0, i, j, t; uint64_t m = 1ULL;
-        for (t = 1; t < BAR_TICKS; t++) if (ticks[1] >> t & 1) cand[n++] = t;
+    if (present[1] && popc(ticks[1]) > P->inv_maxkick) {
+        int cand[BAR_TICKS], n = 0, i, j, t, keep0 = P->inv_kick, room = P->inv_maxkick - (keep0 ? 1 : 0); uint64_t m = keep0 ? 1ULL : 0ULL;
+        for (t = keep0 ? 1 : 0; t < BAR_TICKS; t++) if (ticks[1] >> t & 1) cand[n++] = t;
         for (i = 1; i < n; i++) {                       /* sort by (-strength, t) */
             int v = cand[i];
             for (j = i - 1; j >= 0 && (strength(cand[j]) < strength(v) || (strength(cand[j]) == strength(v) && cand[j] > v)); j--) cand[j + 1] = cand[j];
             cand[j + 1] = v;
         }
-        for (i = 0; i < 5 && i < n; i++) m |= 1ULL << cand[i];
+        for (i = 0; i < room && i < n; i++) m |= 1ULL << cand[i];
         ticks[1] = m;
     }
     if (present[5] && present[6]) ticks[5] &= ~ticks[6];
@@ -149,7 +153,7 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
 }
 
 /* ---------- parameters ---------- */
-enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_BPM, NP };
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_BPM, NP };
 typedef struct { const char *key, *name, *tag; int lo, hi, def; } prm_t;
 static const prm_t PRM[NP] = {
     { "density",   "Density",    "DENS", 0, 100, 50 },
@@ -158,9 +162,9 @@ static const prm_t PRM[NP] = {
     { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
     { "layers",    "Layers",     "LAYR", 1, 4, 4 },
     { "regen",     "Regen",      "NEW",  0, 1, 0 },
+    { "swap",      "Swap",       "SWAP", 0, 1, 0 },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },
 };
-static const char *const STYLE_SHORT[RG_NPRESET] = { "FT", "IND" };
 
 typedef struct { int note, due; } pend_t;
 typedef struct {
@@ -180,7 +184,7 @@ static const host_api_v1_t *g_host;
 
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
 static void update_status(inst_t *I) {
-    snprintf(I->st, sizeof I->st, "%s %dBPM L%d", STYLE_SHORT[I->v[P_STYLE]], RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS]);
+    snprintf(I->st, sizeof I->st, "%s %dBPM L%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS]);
     I->st_seq++;
 }
 static void push(inst_t *I, int st, int d1, int d2) {
@@ -196,11 +200,20 @@ static void flush_pending(inst_t *I) {
     int i; for (i = 0; i < I->npend; i++) push(I, 0x89, I->pend[i].note, 0);
     I->npend = 0;
 }
+static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: every sound except kick/sub moves to the second pad bank (+16) */
+    int n = RG_PAD_NOTE[pad];
+    return (I->v[P_SWAP] && pad != 1 && pad != 16) ? n + 16 : n;
+}
 static void set_value(inst_t *I, int i, int val) {
     val = clampi(val, PRM[i].lo, PRM[i].hi);
     if (i == P_REGEN) { I->seed++; I->v[i] = 0; return; }
     if (i == P_BPM) return;
+    int changed = I->v[i] != val;
     I->v[i] = val;
+    if (i == P_STYLE && changed) {                       /* a new style brings its own feel (density, variation, triplet, layers) */
+        const rg_preset_t *S = &RG_PRESETS[val];
+        I->v[P_DENS] = S->def_dens; I->v[P_VAR] = S->def_var; I->v[P_TRIP] = S->def_trip; I->v[P_LAYERS] = S->def_layers;
+    }
     if (i == P_STYLE || i == P_LAYERS) { I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm; update_status(I); }
 }
 static void latch_bar(inst_t *I, int bar) {
@@ -216,7 +229,7 @@ static void emit_tick(inst_t *I, int tick) {
     if (bar != I->cur_bar) latch_bar(I, bar);
     for (i = 0; i < I->nev; i++) {
         if (I->ev[i].tick != bt) continue;
-        int note = RG_PAD_NOTE[I->ev[i].pad], pad = I->ev[i].pad;
+        int note = pad_note_sw(I, I->ev[i].pad), pad = I->ev[i].pad;
         int len = (pad == 6 || pad == 11 || pad == 12 || pad == 16) ? 6 : 3;
         for (j = 0; j < I->npend; j++) if (I->pend[j].note == note) {   /* retrigger: release first */
             push(I, 0x89, note, 0); I->pend[j] = I->pend[--I->npend]; break;
@@ -274,6 +287,7 @@ static void rg_set(void *p, const char *k, const char *v) {
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         int val = atoi(v);
         if (i == P_STYLE) { int j; for (j = 0; j < RG_NPRESET; j++) if (!strcmp(v, RG_PRESETS[j].id)) val = j; }
+        if (i == P_SWAP) { if (!strcmp(v, "On")) val = 1; else if (!strcmp(v, "Off")) val = 0; }
         set_value(I, i, val); return;
     }
 }
@@ -298,6 +312,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
     }
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
+        if (i == P_SWAP) RET("%s", I->v[i] ? "On" : "Off");
         RET("%d", I->v[i]);
     }
     if (!strcmp(k, "step_leds") || !strcmp(k, "pad_leds")) {
@@ -322,7 +337,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             if (len < 65) return -1;
             for (v = 0; v < 32; v++) {
                 int pad = 0, c = 0, p;
-                for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v) pad = p;
+                for (p = 1; p <= 16; p++) if (pad_note_sw(I, p) == 36 + v) pad = p;
                 if (pad) c = (padmask >> pad & 1u) ? COL[pad] : DIM[pad];
                 snprintf(buf + v * 2, 3, "%02X", c);
             }
@@ -349,8 +364,10 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
                 n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"enum\",\"options_as_string\":true,\"options\":[");
                 for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", RG_PRESETS[j].id);
                 n += snprintf(buf + n, (size_t)(len - n), "],\"short_options\":[");
-                for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", STYLE_SHORT[j]);
+                for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", RG_PRESETS[j].shortn);
                 n += snprintf(buf + n, (size_t)(len - n), "],\"peek\":false,\"default\":%d}", q->def);
+            } else if (i == P_SWAP) {
+                n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"enum\",\"options_as_string\":true,\"options\":[\"Off\",\"On\"],\"short_options\":[\"OFF\",\"ON\"],\"peek\":false,\"default\":0}");
             } else n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s}", q->lo, q->hi, q->def, i == P_BPM ? ",\"readonly\":true" : "");
         }
         if (n < len) n += snprintf(buf + n, (size_t)(len - n), "]");

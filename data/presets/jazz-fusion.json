@@ -1,0 +1,29 @@
+{
+  "id": "jazz_fusion",
+  "name": "Jazz Fusion",
+  "suggested_bpm": 112,
+  "kit": "TR-8S Acoustic",
+  "swing_default": 0.2,
+  "defaults": {"density": 45, "variation": 55, "triplet": 60, "layers": 3},
+  "invariants": {"kick_downbeat": false, "backbeat": false, "accent_early": true, "max_kick": 5},
+  "layer_order": [["P12", "P5"], ["P1", "P16"], ["P2", "P4"], ["P8", "P9", "P10", "P11", "P13", "P14", "P3", "P6", "P7", "P15"]],
+  "accent_velocity": {"beat_downbeat": 105, "normal": 80, "ghost": 45},
+  "rules": {
+    "P1": {"T1": {"rest": 5, "dotted_semi": 3, "quarter": 2}, "T2": {"rest": 6, "offbeat": 2, "syncopa": 2}, "T3": {"rest": 6, "offbeat": 4}, "T4": {"rest": 5, "dotted_semi": 3, "offbeat": 2}},
+    "P16": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P2": {"T1": {"rest": 7, "offbeat": 3}, "T2": {"rest": 7, "rest_3semi": 2, "syncopa": 1}, "T3": {"rest": 7, "offbeat": 3}, "T4": {"rest": 6, "syncopa": 2, "rest_3semi": 2}},
+    "P3": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P4": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 9, "offbeat": 1}, "T4": {"rest": 9, "offbeat": 1}},
+    "P5": {"T1": {"rest": 10}, "T2": {"quarter": 10}, "T3": {"rest": 10}, "T4": {"quarter": 10}},
+    "P6": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P7": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P8": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 9, "offbeat": 1}, "T4": {"rest": 8, "2semi_eighth": 2}},
+    "P9": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 9, "dotted_semi": 1}, "T4": {"rest": 8, "eighth_2semi": 2}},
+    "P10": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 8, "triplet": 2}},
+    "P11": {"T1": {"rest": 9, "quarter": 1}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P12": {"T1": {"quarter": 6, "triplet_skip": 3, "triplet": 1}, "T2": {"triplet_skip": 7, "quarter": 2, "triplet": 1}, "T3": {"quarter": 6, "triplet_skip": 3, "triplet": 1}, "T4": {"triplet_skip": 7, "quarter": 2, "triplet": 1}},
+    "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+    "P15": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}}
+  }
+}

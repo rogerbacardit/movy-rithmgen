@@ -4,6 +4,8 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAXFIG = 12
+SHORT = {"french_touch": "FT", "industrial": "IND", "pop_rock_alt": "POP", "minimal": "MIN", "full_bigbeat": "FULL",
+         "jazz_fusion": "JAZZ", "bossa_nova": "BOSA", "experimental": "EXP"}
 
 
 def main():
@@ -43,6 +45,9 @@ def main():
           "    const char *id, *name; int bpm;",
           "    int ngroups; int group_n[RG_MAXGROUPS]; int group[RG_MAXGROUPS][16];",
           "    int vel_down, vel_normal, vel_ghost;",
+          "    int def_dens, def_var, def_trip, def_layers;",
+          "    int inv_kick, inv_back, inv_early, inv_maxkick;",
+          "    const char *shortn;",
           "    rg_rule_t rules[17];",
           "} rg_preset_t;",
           "static const rg_preset_t RG_PRESETS[RG_NPRESET] = {"]
@@ -56,6 +61,10 @@ def main():
                  ", ".join("{%s}" % ", ".join(g_[1:] for g_ in g) for g in lo)))
         v = p["accent_velocity"]
         o.append("    %d, %d, %d," % (v["beat_downbeat"], v["normal"], v["ghost"]))
+        d = p["defaults"]; iv = p["invariants"]
+        o.append("    %d, %d, %d, %d," % (d["density"], d["variation"], d["triplet"], d["layers"]))
+        o.append("    %d, %d, %d, %d," % (int(iv["kick_downbeat"]), int(iv["backbeat"]), int(iv["accent_early"]), iv["max_kick"]))
+        o.append('    "%s",' % SHORT[pid])
         o.append("    {")
         o.append("      {0, 0, 0.0, {{0}}},  /* unused index 0 */")
         for i in range(1, 17):

@@ -1,0 +1,29 @@
+{
+  "id": "experimental",
+  "name": "Experimental",
+  "suggested_bpm": 100,
+  "kit": "TR-8S FM",
+  "swing_default": 0.0,
+  "defaults": {"density": 60, "variation": 75, "triplet": 30, "layers": 4},
+  "invariants": {"kick_downbeat": false, "backbeat": false, "accent_early": true, "max_kick": 6},
+  "layer_order": [["P1", "P16"], ["P5", "P6", "P2"], ["P8", "P9", "P10", "P13", "P14"], ["P3", "P4", "P7", "P11", "P12", "P15"]],
+  "accent_velocity": {"beat_downbeat": 112, "normal": 88, "ghost": 50},
+  "rules": {
+    "P1": {"T1": {"dotted_semi": 5, "quarter": 3, "rest": 2}, "T2": {"rest": 4, "offbeat": 3, "syncopa": 3}, "T3": {"syncopa": 4, "dotted_semi": 3, "rest": 3}, "T4": {"rest_3semi": 4, "offbeat": 3, "rest": 3}},
+    "P16": {"T1": {"rest": 6, "quarter": 4}, "T2": {"rest": 6, "offbeat": 4}, "T3": {"rest": 7, "dotted_semi": 3}, "T4": {"rest": 10}},
+    "P2": {"T1": {"rest": 6, "offbeat": 4}, "T2": {"2semi_eighth": 4, "rest": 3, "offbeat": 3}, "T3": {"rest_3semi": 4, "rest": 3, "syncopa": 3}, "T4": {"syncopa": 5, "quarter": 3, "rest": 2}},
+    "P3": {"T1": {"rest": 7, "offbeat": 3}, "T2": {"rest": 6, "rest_3semi": 4}, "T3": {"rest": 7, "syncopa": 3}, "T4": {"offbeat": 4, "rest": 3, "dotted_semi": 3}},
+    "P4": {"T1": {"rest": 6, "dotted_semi": 4}, "T2": {"offbeat": 4, "rest": 6}, "T3": {"rest": 6, "offbeat": 4}, "T4": {"rest": 6, "rest_3semi": 4}},
+    "P5": {"T1": {"rest_3semi": 4, "offbeat": 3, "two_eighths": 3}, "T2": {"syncopa": 4, "offbeat": 3, "four_sixteen": 3}, "T3": {"offbeat": 4, "2semi_eighth": 3, "rest": 3}, "T4": {"eighth_2semi": 4, "rest_3semi": 3, "triplet_skip": 3}},
+    "P6": {"T1": {"rest": 8, "dotted_semi": 2}, "T2": {"rest": 7, "offbeat": 3}, "T3": {"rest": 8, "dotted_semi": 2}, "T4": {"rest": 7, "offbeat": 3}},
+    "P7": {"T1": {"rest": 5, "rest_3semi": 3, "offbeat": 2}, "T2": {"rest": 6, "syncopa": 4}, "T3": {"rest": 5, "2semi_eighth": 3, "offbeat": 2}, "T4": {"rest_3semi": 4, "rest": 3, "triplet": 3}},
+    "P8": {"T1": {"rest": 7, "dotted_semi": 3}, "T2": {"rest": 6, "rest_3semi": 4}, "T3": {"eighth_2semi": 5, "rest": 4, "syncopa": 1}, "T4": {"2semi_eighth": 4, "rest": 3, "triplet": 3}},
+    "P9": {"T1": {"rest": 7, "offbeat": 3}, "T2": {"rest": 6, "rest_3semi": 4}, "T3": {"rest": 5, "2semi_eighth": 3, "triplet_skip": 2}, "T4": {"rest_3semi": 4, "rest": 3, "eighth_2semi": 3}},
+    "P10": {"T1": {"rest": 7, "offbeat": 3}, "T2": {"rest": 7, "dotted_semi": 3}, "T3": {"rest": 6, "offbeat": 4}, "T4": {"triplet": 4, "rest": 3, "four_sixteen": 3}},
+    "P11": {"T1": {"rest": 6, "quarter": 4}, "T2": {"rest": 10}, "T3": {"rest": 8, "quarter": 2}, "T4": {"rest": 10}},
+    "P12": {"T1": {"rest": 6, "triplet_skip": 4}, "T2": {"triplet_skip": 4, "rest": 3, "offbeat": 3}, "T3": {"rest": 5, "offbeat": 3, "dotted_semi": 2}, "T4": {"triplet": 4, "rest": 3, "triplet_skip": 3}},
+    "P13": {"T1": {"dotted_semi": 4, "offbeat": 3, "rest": 3}, "T2": {"offbeat": 5, "syncopa": 3, "rest": 2}, "T3": {"rest_3semi": 4, "dotted_semi": 3, "rest": 3}, "T4": {"offbeat": 4, "syncopa": 3, "rest": 3}, "probability": 0.6},
+    "P14": {"T1": {"rest": 6, "offbeat": 4}, "T2": {"offbeat": 4, "rest": 3, "rest_3semi": 3}, "T3": {"rest": 5, "2semi_eighth": 3, "offbeat": 2}, "T4": {"dotted_semi": 4, "rest": 3, "offbeat": 3}},
+    "P15": {"T1": {"rest": 6, "offbeat": 4}, "T2": {"rest_3semi": 4, "rest": 3, "offbeat": 3}, "T3": {"rest": 6, "offbeat": 4}, "T4": {"offbeat": 4, "rest": 3, "2semi_eighth": 3}}
+  }
+}

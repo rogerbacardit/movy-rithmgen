@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -182,7 +182,8 @@
           "name": "RithmGen 2",
           "knobs": [
             "layers",
-            "regen"
+            "regen",
+            "swap"
           ],
           "params": [
             {
@@ -190,6 +191,9 @@
             },
             {
               "key": "regen"
+            },
+            {
+              "key": "swap"
             }
           ]
         },
@@ -379,7 +383,13 @@
       "type": "enum",
       "values": [
         "french_touch",
-        "industrial"
+        "industrial",
+        "pop_rock_alt",
+        "minimal",
+        "full_bigbeat",
+        "jazz_fusion",
+        "bossa_nova",
+        "experimental"
       ],
       "default": "french_touch"
     },
@@ -392,6 +402,15 @@
     "regen": {
       "type": "trigger",
       "note": "new seed"
+    },
+    "swap": {
+      "type": "enum",
+      "values": [
+        "Off",
+        "On"
+      ],
+      "default": "Off",
+      "note": "second pad bank: every sound except kick/sub moves 16 notes up, same pattern"
     }
   }
 }

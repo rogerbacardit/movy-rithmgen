@@ -24,6 +24,10 @@ class Rng:
 
 TICKS_PER_BEAT = 12
 BAR_TICKS = 48
+SWAP_OFFSET = 16
+SWAP_EXEMPT = ("P1", "P16")
+DEFAULT_INVARIANTS = {"kick_downbeat": True, "backbeat": True,
+                      "accent_early": False, "max_kick": 6}
 ACCENT_PADS_NO_EARLY = ("P4", "P8", "P9", "P10", "P11", "P12", "P13", "P14")
 
 
@@ -81,7 +85,7 @@ def _strength(t):
 
 
 def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
-                 triplet_mix=0.0, seed=1, bar_index=0):
+                 triplet_mix=0.0, seed=1, bar_index=0, swap=False):
     active = [p for grp in preset["layer_order"][:layers] for p in grp]
     rules = preset["rules"]
     base_figs = {}
@@ -110,28 +114,35 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
             s.update(_fig_ticks(figures, fid, b))
         ticks[pad] = s
 
-    # Invariants
-    if "P1" in ticks:
-        ticks["P1"].add(0)
-    elif "P16" in ticks:
-        ticks["P16"].add(0)
-    if "P2" in ticks:
-        ticks["P2"] = {t for t in ticks["P2"] if t in (12, 36, 45)} | {12, 36}
-    if "P3" in ticks:
-        keep = {t for t in ticks["P3"] if t == 45}
-        if base_figs.get(("P3", 1)) == "quarter":
-            keep.add(12)
-        if base_figs.get(("P3", 3)) == "quarter":
-            keep.add(36)
-        ticks["P3"] = keep
-    for pad in ACCENT_PADS_NO_EARLY:
-        if pad in ticks:
-            ticks[pad] = {t for t in ticks[pad]
-                          if t >= 24 or (pad == "P11" and t == 0)}
-    if "P1" in ticks and len(ticks["P1"]) > 6:
-        rest = sorted((t for t in ticks["P1"] if t != 0),
+    # Invariants (per-preset flags)
+    inv = dict(DEFAULT_INVARIANTS)
+    inv.update(preset.get("invariants", {}))
+    if inv["kick_downbeat"]:
+        if "P1" in ticks:
+            ticks["P1"].add(0)
+        elif "P16" in ticks:
+            ticks["P16"].add(0)
+    if inv["backbeat"]:
+        if "P2" in ticks:
+            ticks["P2"] = {t for t in ticks["P2"] if t in (12, 36, 45)} | {12, 36}
+        if "P3" in ticks:
+            keep = {t for t in ticks["P3"] if t == 45}
+            if base_figs.get(("P3", 1)) == "quarter":
+                keep.add(12)
+            if base_figs.get(("P3", 3)) == "quarter":
+                keep.add(36)
+            ticks["P3"] = keep
+    if not inv["accent_early"]:
+        for pad in ACCENT_PADS_NO_EARLY:
+            if pad in ticks:
+                ticks[pad] = {t for t in ticks[pad]
+                              if t >= 24 or (pad == "P11" and t == 0)}
+    mk = inv["max_kick"]
+    if "P1" in ticks and len(ticks["P1"]) > mk:
+        keep0 = inv["kick_downbeat"]
+        rest = sorted((t for t in ticks["P1"] if not (keep0 and t == 0)),
                       key=lambda t: (-_strength(t), t))
-        ticks["P1"] = {0} | set(rest[:5])
+        ticks["P1"] = ({0} if keep0 else set()) | set(rest[:mk - (1 if keep0 else 0)])
     if "P5" in ticks and "P6" in ticks:
         ticks["P5"] -= ticks["P6"]
 
@@ -139,6 +150,8 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
     events = []
     for pad, ts in ticks.items():
         note = figures["pads"][pad]["note"]
+        if swap and pad not in SWAP_EXEMPT:
+            note += SWAP_OFFSET
         for t in ts:
             if pad in ("P2", "P3") and t == 45:
                 v = vel["ghost"]

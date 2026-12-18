@@ -4,6 +4,8 @@
   "suggested_bpm": 90,
   "kit": "TR-8S FM",
   "swing_default": 0.0,
+  "defaults": {"density": 50, "variation": 30, "triplet": 0, "layers": 4},
+  "invariants": {"kick_downbeat": true, "backbeat": true, "accent_early": false, "max_kick": 6},
   "layer_order": [["P1","P16"], ["P2","P3"], ["P4","P8","P9","P10","P11"], ["P5","P6","P7","P12","P13","P14","P15"]],
   "accent_velocity": {"beat_downbeat": 120, "normal": 95, "ghost": 50},
   "rules": {

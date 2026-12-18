@@ -100,6 +100,19 @@ Each preset (`data/presets/*.json`) has `rules[pad][beat]`: a map from figure id
 
 A pad entry can also contain `probability`: a gate evaluated once per beat before picking the figure (used by Cowbell, P13, at `0.36`).
 
+### 5.1b Preset schema keys
+
+Every preset also carries:
+
+```
+"defaults":   {"density": 50, "variation": 30, "triplet": 0, "layers": 4},
+"invariants": {"kick_downbeat": true, "backbeat": true, "accent_early": false, "max_kick": 6}
+```
+
+- `defaults` (integers, percent; `layers` 1..4) are applied to K1/K2/K3 and layers when the style is selected.
+- `invariants` are the per-style flags described in section 6. A missing key falls back to the value above.
+- All 16 pads must have a T1..T4 rule row in every preset (use `{"rest": 10}` for silent pads).
+
 ### 5.2 Density and variation
 
 Base weights come from the preset. Density adjusts each weight with:
@@ -146,6 +159,19 @@ These are the constraints the engine must enforce after picking figures. Status 
 
 Ghost-note rule in plain words: the backbeat stays clear. Snare and clap do not add extra hits between the backbeats, except the one ghost at the last sixteenth of T4.
 
+### 6.1 Per-style invariant flags
+
+The engine applies the invariants through the preset's `invariants` flags (French Touch and Industrial use the defaults, so their output is unchanged):
+
+| Flag | true | false |
+|------|------|-------|
+| `kick_downbeat` | P1 (else P16) forced at tick 0 (I1). | Kick is not forced. |
+| `backbeat` | P2 forced at ticks 12 and 36 and restricted to {12, 36, 45}; P3 restricted as in I4 (I2-I4). | P2 and P3 keep whatever their figures generate. |
+| `accent_early` | Accent pads (P4, P8-P14) may play in T1/T2. | Accent pads only from tick 24, except Crash at tick 0 (I5). |
+| `max_kick` | Cap on P1 hits per bar (I6); tick 0 is kept if `kick_downbeat`. | n/a (integer) |
+
+I7 (closed HH never on the same tick as open HH) always applies. Pads with a `probability` gate are skipped for the whole bar when the gate fails, so they are the only part of a bar that changes with the seed when variation is 0.
+
 ---
 
 ## 7. Layers (complexity 1-4)
@@ -170,6 +196,17 @@ Industrial `layer_order`:
 | 3 | P4 Rim, P8, P9, P10, P11 |
 | 4 | P5, P6, P7, P12, P13, P14, P15 |
 
+New presets `layer_order` (layer 1 / 2 / 3 / 4):
+
+| Preset | Layer 1 | Layer 2 | Layer 3 | Layer 4 |
+|--------|---------|---------|---------|---------|
+| pop_rock_alt | P1 P16 | P2 P3 | P5 P6 P7 | P4 P15 P8-P14 |
+| minimal | P1 P16 | P3 | P5 | P4 P7 |
+| full_bigbeat | P1 P16 | P2 P3 | P5 P6 P7 P15 | P4 P8-P14 |
+| jazz_fusion | P12 P5 | P1 P16 | P2 P4 | P8 P9 P10 P11 P13 P14 P3 P6 P7 P15 |
+| bossa_nova | P1 P4 P5 | P16 P7 | P13 P14 P15 P12 | P2 P3 P6 P8-P11 |
+| experimental | P1 P16 | P5 P6 P2 | P8 P9 P10 P13 P14 | P3 P4 P7 P11 P12 P15 |
+
 Note: the groups are cumulative, so Industrial layer 3 brings the tom and crash group in before the hi-hats and shaker.
 
 ---
@@ -189,6 +226,28 @@ Suggested BPM is only shown on screen. The module does **not** change Move's tem
 - Suggested tempo: 90 BPM. Kit intent: TR-8S FM (`kit` field). Swing 0.0.
 - Character: heavier, more syncopated kick (syncopa on T3, offbeat fills on T2 and T4), snare on T2 and T4 with 2-semi and syncopa variations on T4, straight eighths and sixteenths on closed hats, open hat only on the offbeats of T4, tom and crash accents on T4 only, cowbell at 36%.
 - Layer order: see section 7.
+
+### 8.3 New styles
+
+| id | Name | BPM | Swing | defaults (dens/var/trip/layers) | Invariants (kick/backbeat/early/max) |
+|----|------|-----|-------|------|------|
+| pop_rock_alt | Pop-Rock Alternativo | 100 | 0.0 | 55/35/0/3 | T/T/F/6 |
+| minimal | Minimal | 118 | 0.0 | 25/20/0/2 | T/T/F/6 |
+| full_bigbeat | Full / Big Beat | 128 | 0.0 | 80/50/15/4 | T/T/F/6 |
+| jazz_fusion | Jazz Fusion | 112 | 0.2 | 45/55/60/3 | F/F/T/5 |
+| bossa_nova | Bossa Nova | 120 | 0.0 | 45/25/0/3 | T/F/T/5 |
+| experimental | Experimental | 100 | 0.0 | 60/75/30/4 | F/F/T/6 |
+
+- **pop_rock_alt**: kick on 1 and 3 with syncopated pushes on T3/T4, snare backbeat plus ghost at tick 45, straight-eighth closed hats with occasional sixteenths, open hat offbeat on T4, crash on 1 (low), tom fills on T4.
+- **minimal**: very sparse. Kick (+sub), clap on 2 and 4 only, one soft offbeat closed hat, a single rim/shaker accent. Lower velocities (100/72/45).
+- **full_bigbeat**: four-on-the-floor kick, snare+clap backbeat, sixteenth closed hats with open-hat offbeats, shaker, tambourine, tom fills on T4, crash on 1, occasional ride, cowbell at 36%.
+- **jazz_fusion**: swung. Ride (P12) carries time with `quarter`/`triplet_skip`/`triplet` (ding, ding-a, ding), foot hat (P5) on 2 and 4, sparse syncopated kick comping, ghost-snare comping, occasional toms. Note: `triplet` (K3) only touches motion pads (P5, P6, P7, P15), so at 60% it also adds triplet hits to the foot hat.
+- **bossa_nova**: no backbeat. Rim plays the clave-like line (`1 . . a | . . & . | 3 . . . | . . & .`: T1 dotted_semi, T2 offbeat, T3 quarter, T4 offbeat), kick plays the surdo (quarter on T1/T3, offbeat on T2/T4), straight-eighth hats, shaker sixteenths, light cowbell (30%) and woodblock.
+- **experimental**: odd syncopation (rest_3semi, 2semi_eighth, dotted_semi, syncopa, triplets), active toms, cowbell at 60%, ride, tambourine, irregular hats, nothing forced.
+
+### 8.4 Swap
+
+`generate_bar(..., swap=False)`. With `swap=True` every event's `note` moves to the second pad bank: `note + SWAP_OFFSET` (`SWAP_OFFSET = 16`) for all pads except P1 and P16 (kick and sub never swap). Ticks, pads, velocities and RNG usage are unchanged, so Swap changes the sound but never the pattern. Intended as a Move parameter that lets the snare (and every other pad) be played from another pad while the kick stays put.
 
 ---
 

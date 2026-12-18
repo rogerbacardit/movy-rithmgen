@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -11,9 +12,9 @@ GRID = [(p, l, d, v, tm) for p in PRESETS for l in (1, 2, 3, 4)
         for d in (0.0, 0.5, 1.0) for v in (0.0, 0.5, 1.0) for tm in (0.0, 0.5)]
 
 
-def gen(pid, layers, d, v, tm, seed):
+def gen(pid, layers, d, v, tm, seed, swap=False):
     return engine.generate_bar(PRESETS[pid], FIG, density=d, variation=v,
-                               layers=layers, triplet_mix=tm, seed=seed)
+                               layers=layers, triplet_mix=tm, seed=seed, swap=swap)
 
 
 def pad_ticks(ev, pad):
@@ -35,6 +36,31 @@ class TestData(unittest.TestCase):
                     self.assertIn(f"T{b}", r)
                     for fid in r[f"T{b}"]:
                         self.assertIn(fid, FIG["figures"])
+            active = {pad for grp in p["layer_order"] for pad in grp}
+            for pad in active:
+                self.assertIn(pad, p["rules"], (pid, pad))
+            for pad in FIG["pads"]:
+                self.assertIn(pad, p["rules"], (pid, pad))
+            for key in ("name", "suggested_bpm", "kit", "swing_default", "accent_velocity"):
+                self.assertIn(key, p, pid)
+            self.assertEqual(len(p["layer_order"]), 4, pid)
+
+    def test_new_schema_keys(self):
+        self.assertEqual(set(PRESETS), {
+            "french_touch", "industrial", "pop_rock_alt", "minimal",
+            "full_bigbeat", "jazz_fusion", "bossa_nova", "experimental"})
+        for pid, p in PRESETS.items():
+            d, inv = p["defaults"], p["invariants"]
+            self.assertEqual(set(d), {"density", "variation", "triplet", "layers"}, pid)
+            for k in ("density", "variation", "triplet"):
+                self.assertIsInstance(d[k], int, pid)
+                self.assertTrue(0 <= d[k] <= 100, (pid, k))
+            self.assertIsInstance(d["layers"], int)
+            self.assertTrue(1 <= d["layers"] <= 4, pid)
+            self.assertEqual(set(inv), {"kick_downbeat", "backbeat", "accent_early", "max_kick"}, pid)
+            for k in ("kick_downbeat", "backbeat", "accent_early"):
+                self.assertIsInstance(inv[k], bool, (pid, k))
+            self.assertTrue(1 <= inv["max_kick"] <= 16, pid)
 
 
 class TestEngine(unittest.TestCase):
@@ -47,30 +73,83 @@ class TestEngine(unittest.TestCase):
     def test_invariants(self):
         for (pid, l, d, v, tm) in GRID:
             p = PRESETS[pid]
+            inv = p["invariants"]
             for seed in range(200):
                 ev = gen(pid, l, d, v, tm, seed)
                 ctx = (pid, l, d, v, tm, seed)
                 active = [x for g in p["layer_order"][:l] for x in g]
-                if "P1" in active:
-                    self.assertIn(0, pad_ticks(ev, "P1"), ctx)
-                elif "P16" in active:
-                    self.assertIn(0, pad_ticks(ev, "P16"), ctx)
-                if "P2" in active:
-                    t = pad_ticks(ev, "P2")
-                    self.assertTrue({12, 36} <= t, ctx)
-                    self.assertTrue(t <= {12, 36, 45}, ctx)
-                if "P3" in active:
-                    t = pad_ticks(ev, "P3")
-                    self.assertTrue(t <= {12, 36, 45}, ctx)
-                    for tk, b in ((12, "T2"), (36, "T4")):
-                        base = max(p["rules"]["P3"][b].items(), key=lambda kv: kv[1])[0]
-                        if base != "quarter":
-                            self.assertNotIn(tk, t, ctx)
-                for e in ev:
-                    if e["pad"] in engine.ACCENT_PADS_NO_EARLY and e["tick"] < 24:
-                        self.assertEqual((e["pad"], e["tick"]), ("P11", 0), ctx)
-                self.assertLessEqual(len(pad_ticks(ev, "P1")), 6, ctx)
+                if inv["kick_downbeat"]:
+                    if "P1" in active:
+                        self.assertIn(0, pad_ticks(ev, "P1"), ctx)
+                    elif "P16" in active:
+                        self.assertIn(0, pad_ticks(ev, "P16"), ctx)
+                if inv["backbeat"]:
+                    if "P2" in active:
+                        t = pad_ticks(ev, "P2")
+                        self.assertTrue({12, 36} <= t, ctx)
+                        self.assertTrue(t <= {12, 36, 45}, ctx)
+                    if "P3" in active:
+                        t = pad_ticks(ev, "P3")
+                        self.assertTrue(t <= {12, 36, 45}, ctx)
+                        for tk, b in ((12, "T2"), (36, "T4")):
+                            base = max(p["rules"]["P3"][b].items(), key=lambda kv: kv[1])[0]
+                            if base != "quarter":
+                                self.assertNotIn(tk, t, ctx)
+                if not inv["accent_early"]:
+                    for e in ev:
+                        if e["pad"] in engine.ACCENT_PADS_NO_EARLY and e["tick"] < 24:
+                            self.assertEqual((e["pad"], e["tick"]), ("P11", 0), ctx)
+                self.assertLessEqual(len(pad_ticks(ev, "P1")), inv["max_kick"], ctx)
                 self.assertFalse(pad_ticks(ev, "P5") & pad_ticks(ev, "P6"), ctx)
+
+    def test_legacy_snapshot(self):
+        with open(os.path.join(ROOT, "test", "snapshot_legacy.json"), encoding="utf-8") as f:
+            snap = json.load(f)
+        self.assertEqual(len(snap), 160)
+        for key, exp in snap.items():
+            pid, l, seed = key.split("|")
+            got = engine.generate_bar(PRESETS[pid], FIG, density=.5, variation=.5,
+                                      layers=int(l), triplet_mix=.25, seed=int(seed))
+            self.assertEqual(got, exp, key)
+
+    def test_defaults_generate(self):
+        for pid, p in PRESETS.items():
+            d = p["defaults"]
+            for seed in range(20):
+                ev = gen(pid, d["layers"], d["density"] / 100, d["variation"] / 100,
+                         d["triplet"] / 100, seed)
+                self.assertTrue(ev, (pid, seed))
+
+    def test_swap(self):
+        for pid in PRESETS:
+            for l in (1, 2, 3, 4):
+                for seed in range(20):
+                    a = gen(pid, l, .6, .6, .3, seed)
+                    b = gen(pid, l, .6, .6, .3, seed, swap=True)
+                    self.assertEqual([(e["tick"], e["pad"], e["velocity"]) for e in a],
+                                     [(e["tick"], e["pad"], e["velocity"]) for e in b])
+                    for x, y in zip(a, b):
+                        if x["pad"] in ("P1", "P16"):
+                            self.assertEqual(x["note"], y["note"])
+                        else:
+                            self.assertEqual(x["note"] + engine.SWAP_OFFSET, y["note"])
+        self.assertEqual(engine.SWAP_OFFSET, 16)
+
+    def test_new_presets_sane(self):
+        for pid in ("minimal", "full_bigbeat", "pop_rock_alt", "bossa_nova"):
+            for seed in range(100):
+                for l in (1, 2, 3, 4):
+                    self.assertIn(0, pad_ticks(gen(pid, l, .5, .5, .0, seed), "P1"), (pid, l, seed))
+        for seed in range(50):
+            for l in (1, 2, 3, 4):
+                self.assertTrue(pad_ticks(gen("jazz_fusion", l, .45, .55, .6, seed), "P12"))
+        ev = gen("bossa_nova", 1, .5, 0.0, 0.0, 0)
+        self.assertEqual(pad_ticks(ev, "P4"), {0, 9, 18, 24, 42})
+        for seed in range(50):
+            ev = gen("bossa_nova", 4, .5, .5, 0.0, seed)
+            self.assertFalse(pad_ticks(ev, "P2") | pad_ticks(ev, "P3"))
+        n = lambda pid: sum(len(gen(pid, 4, .5, .5, 0.0, s)) for s in range(30))
+        self.assertGreater(n("full_bigbeat"), 2 * n("minimal"))
 
     def test_layers1(self):
         for pid, p in PRESETS.items():
@@ -90,10 +169,13 @@ class TestEngine(unittest.TestCase):
                 self.assertEqual(keys, sorted(keys))
 
     def test_fixed_base_pattern(self):
+        # variation 0 -> fixed pattern, except pads gated by "probability"
         for pid in PRESETS:
-            ref = gen(pid, 4, .5, 0.0, 0.0, 0)
+            gated = {pad for pad, r in PRESETS[pid]["rules"].items() if "probability" in r}
+            strip = lambda ev: [e for e in ev if e["pad"] not in gated]
+            ref = strip(gen(pid, 4, .5, 0.0, 0.0, 0))
             for seed in range(1, 30):
-                self.assertEqual(ref, gen(pid, 4, .5, 0.0, 0.0, seed))
+                self.assertEqual(ref, strip(gen(pid, 4, .5, 0.0, 0.0, seed)))
 
 
 if __name__ == "__main__":

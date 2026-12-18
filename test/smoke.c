@@ -177,6 +177,17 @@ int main(int argc, char **argv) {
       CHECK(strncmp(pb, "7F", 2) == 0, "pad 1 (kick) is red when it plays, got %.2s ", pb); }
     { char lb[64]; int r = A->get_param(S, "step_leds", lb, sizeof lb); CHECK(r == 32 && strlen(lb) == 32, "step_leds is 32 hex chars, got %d", r);
       CHECK(lb[0] != '0' || lb[1] != '0', "step 1 (kick on the one) must be lit"); }
+    /* style defaults + Swap */
+    sp("style", "jazz_fusion"); CHECK(atoi(gp("density")) == 45 && atoi(gp("layers")) == 3 && atoi(gp("triplet")) == 60, "jazz_fusion brings its defaults");
+    sp("style", "minimal"); CHECK(atoi(gp("density")) == 25 && atoi(gp("layers")) == 2, "minimal brings its defaults");
+    sp("style", "french_touch"); sp("layers", "4"); sp("swap", "Off");
+    { char pb[80]; A->get_param(S, "pad_leds", pb, sizeof pb);
+      CHECK(strncmp(pb + 4, "7D", 2) == 0, "snare (note 38) lights pad 3 without Swap, got %.2s", pb + 4);
+      sp("swap", "On"); CHECK(strcmp(gp("swap"), "On") == 0, "swap reads On");
+      A->get_param(S, "pad_leds", pb, sizeof pb);
+      CHECK(strncmp(pb + 4, "7D", 2) != 0, "with Swap the snare leaves pad 3");
+      CHECK(strncmp(pb + 36, "7D", 2) == 0, "with Swap the snare lights pad 19 (note 54), got %.2s", pb + 36);
+      CHECK(strncmp(pb, "7F", 2) == 0, "kick never moves"); sp("swap", "Off"); }
     A->destroy_instance(S);
     printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
     return fails ? 1 : 0;
