@@ -161,7 +161,7 @@ static const prm_t PRM[NP] = {
     { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 },
     { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
     { "layers",    "Layers",     "LAYR", 1, 4, 4 },
-    { "regen",     "Regen",      "NEW",  0, 99, 0 },
+    { "regen",     "Regen",      "NEW",  0, 1, 0 },
     { "swap",      "Swap",       "SWAP", 0, 1, 0 },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },
 };
@@ -184,7 +184,7 @@ static const host_api_v1_t *g_host;
 
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
 static void update_status(inst_t *I) {
-    snprintf(I->st, sizeof I->st, "%s %dBPM L%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS]);
+    snprintf(I->st, sizeof I->st, "%s %dBPM L%d #%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS], I->seed);
     I->st_seq++;
 }
 static void push(inst_t *I, int st, int d1, int d2) {
@@ -206,7 +206,7 @@ static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: every sound exc
 }
 static void set_value(inst_t *I, int i, int val) {
     val = clampi(val, PRM[i].lo, PRM[i].hi);
-    if (i == P_REGEN) { I->v[i] = val; I->seed = val + 1; return; }       /* Regen = pattern seed 0..99 (a new number = a new groove) */
+    if (i == P_REGEN) { I->seed++; I->v[i] = 0; update_status(I); return; }   /* Regen: trigger, new seed (icon, always back to 0) */
     if (i == P_BPM) return;
     int changed = I->v[i] != val;
     I->v[i] = val;

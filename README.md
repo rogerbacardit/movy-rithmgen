@@ -15,7 +15,7 @@ One page, 8 knobs: Density, Variation, Triplet mix, Style, Layers, Regen, Swap, 
 | Triplet mix | binary to ternary on the motion pads |
 | Style | 8 styles, each with its own defaults |
 | Layers | 1-4: how many instruments play |
-| Regen | pattern seed 0-99: a new number is a new groove (needs Variation above 0 to differ) |
+| Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
 | Swap | Off/On: same pattern on the second pad bank |
 | Pad + step LEDs | Pattern view, one distinct colour per instrument (kick red, snare blue, clap cyan, rim violet, closed hat yellow, open hat light orange, shaker lime, tamb green, toms orange/brown/salmon, crash teal, ride sky blue, cowbell magenta, woodblock olive, sub pink-red; pads with no instrument dim blue). Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
 

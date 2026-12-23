@@ -397,11 +397,8 @@
       "default": 4
     },
     "regen": {
-      "type": "int",
-      "min": 0,
-      "max": 99,
-      "default": 0,
-      "note": "pattern seed; a new number = a new groove (needs Variation > 0 to differ)"
+      "type": "trigger",
+      "note": "new seed (a new groove; needs Variation above 0 to differ)"
     },
     "swap": {
       "type": "enum",
