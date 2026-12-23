@@ -279,6 +279,13 @@ int main(int argc, char **argv) {
         CHECK(!strcmp(gp("follow"), "Off"), "Follow starts Off"); sp("follow", "On");
         CHECK(strstr(gp("state"), "\"follow\":1") != NULL, "Follow is saved");
         CHECK(gp("step_leds")[0] == 0, "steps belong to the clip");
+        NR = 0;                                      /* notes of an earlier clip are remembered here: an empty clip must be silent all the same */
+        for (i = 0; i < 6 * 48; i++) {
+            g_beat = i / 12.0 + 0.004; b = A->tick(S, 128, 44100, o, l, 16);
+            for (j = 0; j < b; j++) if (o[j][0] == 0x99) NR++;
+        }
+        CHECK(NR == 0, "a new empty clip starts silent (%d notes)", NR);
+        g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
         for (r = 0; r < 2; r++) {                    /* second Play starts already adapted */
             const int bars = 12, *q;
             NR = 0; memset(onstate, 0, sizeof onstate);
@@ -291,7 +298,7 @@ int main(int argc, char **argv) {
                 for (j = 0; j < b; j++) { R[NR].tick = i; R[NR].note = o[j][1]; R[NR].on = o[j][0] == 0x99; NR++; }
             }
             for (j = 0; j < NR; j++) if (R[j].on) CHECK(R[j].note != 36 && R[j].note != 38, "never plays the user's kick or snare");
-            for (j = 0; j < NR; j++) if (R[j].on && !r && R[j].tick < 48) CHECK(R[j].note == 42, "listening bar is hat only, got %d", R[j].note);
+            for (j = 0; j < NR; j++) if (R[j].on && !r && R[j].tick < 48) CHECK(0, "the listening bar is silent, got %d", R[j].note);
             for (b = r ? 0 : 4; b < bars; b++) {     /* the sub plays exactly the kick of THIS bar of the 4-bar phrase */
                 unsigned long long want = 0, got = 0;
                 for (q = ph[b % 4]; *q >= 0; q++) want |= 1ULL << *q;
@@ -310,6 +317,14 @@ int main(int argc, char **argv) {
             for (j = 0; j < b; j++) if (o[j][0] == 0x99 && o[j][1] == 41 && i >= 480) { R[NR].tick = i - 480; NR++; }
         }
         CHECK(NR == 2 && R[0].tick == 0 && R[1].tick == 54, "edit followed on the next bar (%d, %d)", NR, NR > 1 ? R[1].tick : -1);
+        g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
+        /* the clip is emptied (or a new one starts): silence, however long it runs */
+        NR = 0;
+        for (i = 0; i < 12 * 48; i++) {
+            g_beat = i / 12.0 + 0.004; b = A->tick(S, 128, 44100, o, l, 16);
+            for (j = 0; j < b; j++) if (o[j][0] == 0x99) NR++;
+        }
+        CHECK(NR == 0, "an empty clip stays silent (%d notes)", NR);
         g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
         /* a kit with its snare on pad 37 (Move's "LDre Mellow Kit"): heard as the snare, and the rim generator stays off it */
         sp("regen", "1");

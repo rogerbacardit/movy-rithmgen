@@ -71,14 +71,14 @@ Suggested BPM is only displayed; Move's tempo is never changed. The later 24 sty
 
 1. Put a kick and a snare in the clip.
 2. Turn **Follow** On (page 2) and press Play.
-3. The first bar only listens (your groove plus a plain hat). From bar 2 the kit adapts to it.
+3. The first bar only listens (just your groove). With an empty clip RithmGen stays silent. From bar 2 the kit adapts to it.
 
 - Your kick and snare are never added to, removed or moved, even at full Density.
 - The sub 808 plays on your kicks, claps back your main snare hits, the open hat avoids the kick, and toms and percussion move to the gaps.
 - The snare is note 38; if you do not use it, whatever you play on 37, 39 or 40 counts as the snare (many kits keep it there).
 - Any sound you play yourself is yours: RithmGen stays off that pad.
 - Phrases of 1, 2 or 4 bars are recognised. Edits are followed on the next bar in a 1-bar clip. Pressing Play again starts already adapted.
-- With no snare, claps keep the style's own backbeat. Bars with neither kick nor snare get only the hat.
+- With no snare, claps keep the style's own backbeat. In a longer phrase, a bar with neither kick nor snare gets only the hat.
 - Style, Density, Variation, Layers and Repeat act on the generated part. The 16 steps show your clip.
 
 ## Swap (page 2)
