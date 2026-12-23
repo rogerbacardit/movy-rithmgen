@@ -73,8 +73,9 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
     char key[64];
     memset(ticks, 0, sizeof ticks); memset(present, 0, sizeof present);
     memset(base_q, 0, sizeof base_q);
-    int ng = layers < P->ngroups ? layers : P->ngroups;
-    for (g = 0; g < ng; g++) for (k = 0; k < P->group_n[g]; k++) {
+    int counted = 0;
+    for (g = 0; g < P->ngroups; g++) for (k = 0; k < P->group_n[g]; k++) {
+        if (++counted > layers) continue;                /* layers = number of instruments (1..16), in the style's priority order */
         pad = P->group[g][k];
         const rg_rule_t *R = &P->rules[pad];
         if (!R->has_rules) continue;
@@ -205,7 +206,7 @@ static const prm_t PRM[NP] = {
     { "variation", "Variation",  "VAR",  0, 100, 30 },
     { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 },
     { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
-    { "layers",    "Layers",     "LAYR", 1, 4, 4 },
+    { "layers",    "Layers",     "LAYR", 1, 16, 16 },
     { "regen",     "Regen",      "NEW",  0, 1, 0 },
     { "swap",      "Swap",       "SWAP", 0, 1, 0 },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },

@@ -85,9 +85,9 @@ def _strength(t):
     return 0
 
 
-def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
+def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                  triplet_mix=0.0, seed=1, bar_index=0, swap=False):
-    active = [p for grp in preset["layer_order"][:layers] for p in grp]
+    active = [p for grp in preset["layer_order"] for p in grp][:max(1, layers)]   # layers = number of instruments (1..16), in the style's priority order
     rules = preset["rules"]
     base_figs = {}
     ticks = {}

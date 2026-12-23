@@ -180,7 +180,9 @@ I7 (closed HH never on the same tick as open HH) always applies. Pads with a `pr
 
 ---
 
-## 7. Layers (complexity 1-4)
+## 7. Layers (v0.5: 1-16 instruments, one by one in the style's priority order; the four groups only define the order)
+
+### 7.0 Original group description (complexity 1-4)
 
 Parameter `layers` (1..4, default 4) enables the first N groups of the preset's `layer_order`. Groups are cumulative: layer 2 enables groups 1 and 2, and so on. Pads in disabled groups emit nothing.
 

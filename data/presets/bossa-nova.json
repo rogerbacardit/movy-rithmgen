@@ -4,7 +4,7 @@
   "suggested_bpm": 120,
   "kit": "TR-8S Latin",
   "swing_default": 0.0,
-  "defaults": {"density": 45, "variation": 25, "triplet": 0, "layers": 3},
+  "defaults": {"density": 45, "variation": 25, "triplet": 0, "layers": 9},
   "invariants": {"kick_downbeat": true, "backbeat": false, "accent_early": true, "max_kick": 5},
   "layer_order": [["P1", "P4", "P5"], ["P16", "P7"], ["P13", "P14", "P15", "P12"], ["P2", "P3", "P6", "P8", "P9", "P10", "P11"]],
   "accent_velocity": {"beat_downbeat": 105, "normal": 80, "ghost": 45},

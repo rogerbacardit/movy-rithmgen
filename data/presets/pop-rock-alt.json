@@ -4,7 +4,7 @@
   "suggested_bpm": 100,
   "kit": "TR-8S Rock",
   "swing_default": 0.0,
-  "defaults": {"density": 55, "variation": 35, "triplet": 0, "layers": 3},
+  "defaults": {"density": 55, "variation": 35, "triplet": 0, "layers": 7},
   "invariants": {"kick_downbeat": true, "backbeat": true, "accent_early": false, "max_kick": 6},
   "layer_order": [["P1", "P16"], ["P2", "P3"], ["P5", "P6", "P7"], ["P4", "P15", "P8", "P9", "P10", "P11", "P12", "P13", "P14"]],
   "accent_velocity": {"beat_downbeat": 115, "normal": 92, "ghost": 52},

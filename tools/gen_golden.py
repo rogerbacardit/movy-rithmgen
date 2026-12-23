@@ -13,7 +13,7 @@ def main():
     for pid in presets:
         for seed in range(1, 9):
             for bar in range(4):
-                for layers in (1, 2, 4):
+                for layers in (1, 3, 6, 10, 16):
                     for d in (0.0, 0.5, 1.0):
                         for v in (0.0, 0.5, 1.0):
                             for tm in (0.0, 0.5):

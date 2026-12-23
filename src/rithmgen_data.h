@@ -47,7 +47,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "french_touch", "French Touch / House (TR-909 Detroit)", 120,
     4, {2, 2, 3, 9}, {{1, 16}, {2, 3}, {5, 6, 7}, {4, 15, 8, 9, 10, 11, 12, 13, 14}},
     115, 90, 55,
-    50, 30, 0, 4,
+    50, 30, 0, 16,
     1, 1, 0, 6,
     "FT",
     {
@@ -74,7 +74,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "industrial", "Industrial / Alt-Rock (FM, NIN-style)", 90,
     4, {2, 2, 5, 7}, {{1, 16}, {2, 3}, {4, 8, 9, 10, 11}, {5, 6, 7, 12, 13, 14, 15}},
     120, 95, 50,
-    50, 30, 0, 4,
+    50, 30, 0, 16,
     1, 1, 0, 6,
     "IND",
     {
@@ -101,7 +101,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "pop_rock_alt", "Pop-Rock Alternativo", 100,
     4, {2, 2, 3, 9}, {{1, 16}, {2, 3}, {5, 6, 7}, {4, 15, 8, 9, 10, 11, 12, 13, 14}},
     115, 92, 52,
-    55, 35, 0, 3,
+    55, 35, 0, 7,
     1, 1, 0, 6,
     "POP",
     {
@@ -128,7 +128,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "minimal", "Minimal", 118,
     4, {2, 1, 1, 2}, {{1, 16}, {3}, {5}, {4, 7}},
     100, 72, 45,
-    25, 20, 0, 2,
+    25, 20, 0, 3,
     1, 1, 0, 6,
     "MIN",
     {
@@ -155,7 +155,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "full_bigbeat", "Full / Big Beat", 128,
     4, {2, 2, 4, 8}, {{1, 16}, {2, 3}, {5, 6, 7, 15}, {4, 8, 9, 10, 11, 12, 13, 14}},
     120, 98, 58,
-    80, 50, 15, 4,
+    80, 50, 15, 16,
     1, 1, 0, 6,
     "FULL",
     {
@@ -182,7 +182,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "jazz_fusion", "Jazz Fusion", 112,
     4, {2, 2, 2, 10}, {{12, 5}, {1, 16}, {2, 4}, {8, 9, 10, 11, 13, 14, 3, 6, 7, 15}},
     105, 80, 45,
-    45, 55, 60, 3,
+    45, 55, 60, 6,
     0, 0, 1, 5,
     "JAZZ",
     {
@@ -209,7 +209,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "bossa_nova", "Bossa Nova", 120,
     4, {3, 2, 4, 7}, {{1, 4, 5}, {16, 7}, {13, 14, 15, 12}, {2, 3, 6, 8, 9, 10, 11}},
     105, 80, 45,
-    45, 25, 0, 3,
+    45, 25, 0, 9,
     1, 0, 1, 5,
     "BOSA",
     {
@@ -236,7 +236,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     "experimental", "Experimental", 100,
     4, {2, 3, 5, 6}, {{1, 16}, {5, 6, 2}, {8, 9, 10, 13, 14}, {3, 4, 7, 11, 12, 15}},
     112, 88, 50,
-    60, 75, 30, 4,
+    60, 75, 30, 16,
     0, 0, 1, 6,
     "EXP",
     {

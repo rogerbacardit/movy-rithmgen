@@ -56,7 +56,7 @@ class TestData(unittest.TestCase):
                 self.assertIsInstance(d[k], int, pid)
                 self.assertTrue(0 <= d[k] <= 100, (pid, k))
             self.assertIsInstance(d["layers"], int)
-            self.assertTrue(1 <= d["layers"] <= 4, pid)
+            self.assertTrue(1 <= d["layers"] <= 16, pid)
             self.assertEqual(set(inv), {"kick_downbeat", "backbeat", "accent_early", "max_kick"}, pid)
             for k in ("kick_downbeat", "backbeat", "accent_early"):
                 self.assertIsInstance(inv[k], bool, (pid, k))
@@ -77,7 +77,7 @@ class TestEngine(unittest.TestCase):
             for seed in range(200):
                 ev = gen(pid, l, d, v, tm, seed)
                 ctx = (pid, l, d, v, tm, seed)
-                active = [x for g in p["layer_order"][:l] for x in g]
+                active = [x for g in p["layer_order"] for x in g][:l]
                 if inv["kick_downbeat"]:
                     if "P1" in active:
                         self.assertIn(0, pad_ticks(ev, "P1"), ctx)
@@ -143,12 +143,12 @@ class TestEngine(unittest.TestCase):
         for seed in range(50):
             for l in (1, 2, 3, 4):
                 self.assertTrue(pad_ticks(gen("jazz_fusion", l, .45, .55, .6, seed), "P12"))
-        ev = gen("bossa_nova", 1, .5, 0.0, 0.0, 0)
+        ev = gen("bossa_nova", 16, .5, 0.0, 0.0, 0)
         self.assertEqual(pad_ticks(ev, "P4"), {0, 9, 18, 24, 42})
         for seed in range(50):
             ev = gen("bossa_nova", 4, .5, .5, 0.0, seed)
             self.assertFalse(pad_ticks(ev, "P2") | pad_ticks(ev, "P3"))
-        n = lambda pid: sum(len(gen(pid, 4, .5, .5, 0.0, s)) for s in range(30))
+        n = lambda pid: sum(len(gen(pid, 16, .5, .5, 0.0, s)) for s in range(30))
         self.assertGreater(n("full_bigbeat"), 2 * n("minimal"))
 
     def test_layers1(self):

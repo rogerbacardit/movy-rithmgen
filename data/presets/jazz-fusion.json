@@ -4,7 +4,7 @@
   "suggested_bpm": 112,
   "kit": "TR-8S Acoustic",
   "swing_default": 0.2,
-  "defaults": {"density": 45, "variation": 55, "triplet": 60, "layers": 3},
+  "defaults": {"density": 45, "variation": 55, "triplet": 60, "layers": 6},
   "invariants": {"kick_downbeat": false, "backbeat": false, "accent_early": true, "max_kick": 5},
   "layer_order": [["P12", "P5"], ["P1", "P16"], ["P2", "P4"], ["P8", "P9", "P10", "P11", "P13", "P14", "P3", "P6", "P7", "P15"]],
   "accent_velocity": {"beat_downbeat": 105, "normal": 80, "ghost": 45},
