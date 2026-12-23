@@ -6,20 +6,23 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 
 ## Controls
 
-One page, 8 knobs: Density, Variation, Triplet mix, Style, Layers, Regen, Swap, BPM hint (read-only).
+**Page 1 (8 knobs):** Density, Variation, Style, Layers, Repeat, Rate, Gate, Position. **Page 2:** Regen, Swap, Decay, Triplet mix.
 
 | Control | Function |
 |---|---|
 | Density | real thinning below 50 and filling above 50 (about 16 to 68 hits per bar in French Touch) |
 | Variation | 0 = the fixed base groove; higher = other figures appear and every 4th bar gets a tom fill |
-| Triplet mix | binary to ternary on the motion pads |
 | Style | 8 styles, each with its own defaults |
 | Layers | 1-16: how many instruments play, added one by one in the style's priority order (kick first) |
+| Repeat | Beat Repeat: chance (0-100) that a bar gets a repeat zone. 0 = off |
+| Rate | size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
+| Gate | length of the repeat zone: 1/2, 1, 2 or 4 beats |
+| Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar) |
+| Decay | each repeat is this percent softer than the previous one |
 | Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
-| Swap | Off/On: same pattern on the second pad bank |
-| Pad + step LEDs | Pattern view, one distinct colour per instrument (kick red, snare blue, clap cyan, rim violet, closed hat yellow, open hat light orange, shaker lime, tamb green, toms orange/brown/salmon, crash teal, ride sky blue, cowbell magenta, woodblock olive, sub pink-red; pads with no instrument dim blue). Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
-
-Pads play and record normally. Nothing is selected or edited per instrument.
+| Swap | Off/On: same pattern on the second pad bank (everything except kick and sub moves 16 notes up) |
+| Triplet mix | tresillos on the motion pads (hats, shaker, tambourine) |
+| Pad + step LEDs | Pattern view, one distinct colour per instrument. Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
 
 ## Styles
 

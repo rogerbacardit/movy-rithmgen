@@ -151,6 +151,40 @@ class TestEngine(unittest.TestCase):
         n = lambda pid: sum(len(gen(pid, 16, .5, .5, 0.0, s)) for s in range(30))
         self.assertGreater(n("full_bigbeat"), 2 * n("minimal"))
 
+    def test_beat_repeat(self):
+        # chance 0 never changes anything
+        for pid in PRESETS:
+            a = engine.generate_bar(PRESETS[pid], FIG, density=.5, variation=.5, layers=16, seed=3)
+            b = engine.generate_bar(PRESETS[pid], FIG, density=.5, variation=.5, layers=16, seed=3, repeat=0.0, rate=2, gate=2, pos=0)
+            self.assertEqual(a, b)
+        # chance 1: the zone repeats its first slice, softer each time
+        for pid in PRESETS:
+            for seed in range(10):
+                for rate in range(5):
+                    for gate in range(4):
+                        for pos in range(4):
+                            ev = engine.generate_bar(PRESETS[pid], FIG, density=.5, variation=.5, layers=16, seed=seed,
+                                                     repeat=1.0, rate=rate, gate=gate, pos=pos, decay=.3)
+                            L = engine.REPEAT_RATE_TICKS[rate]; G = engine.REPEAT_GATE_TICKS[gate]
+                            for e in ev:
+                                self.assertTrue(0 <= e["tick"] < 48 and 1 <= e["velocity"] <= 127)
+                            if L >= G:
+                                continue
+                            plain = engine.generate_bar(PRESETS[pid], FIG, density=.5, variation=.5, layers=16, seed=seed)
+                            changed = [e for e in ev if e not in plain]
+                            if not changed:
+                                continue
+                            zs = min(e["tick"] for e in changed) // L * L
+                            # every repeated event is a softer copy of a slice event, shifted by a multiple of L
+                            for e in changed:
+                                src = [p for p in plain if p["pad"] == e["pad"] and (e["tick"] - p["tick"]) % L == 0
+                                       and p["tick"] < e["tick"] and p["velocity"] >= e["velocity"]]
+                                self.assertTrue(src, (pid, seed, rate, gate, pos, e))
+        # deterministic
+        a = engine.generate_bar(PRESETS["french_touch"], FIG, seed=5, repeat=1.0, rate=3, gate=1, pos=3)
+        b = engine.generate_bar(PRESETS["french_touch"], FIG, seed=5, repeat=1.0, rate=3, gate=1, pos=3)
+        self.assertEqual(a, b)
+
     def test_layers1(self):
         for pid, p in PRESETS.items():
             allowed = set(p["layer_order"][0])

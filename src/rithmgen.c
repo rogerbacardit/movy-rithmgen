@@ -65,9 +65,55 @@ static uint64_t fig_mask(int fid, int beat) {
 static int strength(int t) { return t % 12 == 0 ? 3 : (t % 6 == 0 ? 2 : (t % 3 == 0 ? 1 : 0)); }
 static int popc(uint64_t m) { int n = 0; while (m) { n += (int)(m & 1); m >>= 1; } return n; }
 
+/* Beat Repeat: with probability `chance` a zone of the bar (gate length, placed at Start/Mid/End/Random) keeps only its
+ * first slice (rate length) and repeats it, each repeat softer by `decay`. Mirrors engine._beat_repeat. */
+static const int REP_RATE_T[5] = { 12, 6, 4, 3, 2 };     /* 1/4, 1/8, 1/8T, 1/16, 1/16T */
+static const int REP_GATE_T[4] = { 6, 12, 24, 48 };      /* 1/2 beat, 1, 2, 4 beats */
+static int pad_rank(int pad) {                            /* order of the strings "P1".."P16" */
+    static const int order[16] = { 1, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 9 }; int i;
+    for (i = 0; i < 16; i++) if (order[i] == pad) return i;
+    return 99;
+}
+static int beat_repeat(rg_ev_t *ev, int n, int seed, int bar, double chance, int rate, int gate, int pos, double decay) {
+    rg_rng_t rng; char key[64]; double r1, r2, f = 1.0; int L, G, zs, ze, ns = 0, m = 0, i, k;
+    rg_ev_t sl[MAX_EV], out[MAX_EV];
+    if (chance <= 0.0) return n;
+    snprintf(key, sizeof key, "%d:%d:rep", seed, bar); rng_init(&rng, key);
+    r1 = rng_random(&rng); r2 = rng_random(&rng);
+    if (r1 >= chance) return n;
+    L = REP_RATE_T[rate]; G = REP_GATE_T[gate];
+    if (pos == 0) zs = 0;
+    else if (pos == 1) zs = ((BAR_TICKS - G) / 2) / 12 * 12;
+    else if (pos == 2) zs = BAR_TICKS - G;
+    else { zs = (int)(r2 * 4) * 12; if (zs + G > BAR_TICKS) zs = BAR_TICKS - G; }
+    ze = zs + G;
+    if (L >= G) return n;
+    for (i = 0; i < n; i++) {
+        if (ev[i].tick >= zs && ev[i].tick < zs + L) sl[ns++] = ev[i];
+        if (!(ev[i].tick >= zs + L && ev[i].tick < ze)) out[m++] = ev[i];
+    }
+    if (!ns) return n;
+    for (k = 1; zs + k * L < ze; k++) {
+        f *= (1.0 - decay);
+        for (i = 0; i < ns; i++) {
+            int t = sl[i].tick + k * L, v;
+            if (t >= ze || m >= MAX_EV) continue;
+            v = (int)((double)sl[i].vel * f); if (v < 1) v = 1; if (v > 127) v = 127;
+            out[m].tick = t; out[m].pad = sl[i].pad; out[m].vel = v; m++;
+        }
+    }
+    for (i = 1; i < m; i++) {                              /* insertion sort by (tick, pad string order) */
+        rg_ev_t x = out[i]; int j = i - 1;
+        while (j >= 0 && (out[j].tick > x.tick || (out[j].tick == x.tick && pad_rank(out[j].pad) > pad_rank(x.pad)))) { out[j + 1] = out[j]; j--; }
+        out[j + 1] = x;
+    }
+    memcpy(ev, out, (size_t)m * sizeof(rg_ev_t));
+    return m;
+}
+
 /* Reproduces engine.generate_bar. Returns number of events (sorted by tick, then pad string). */
 static int rg_generate_bar(int pi, double density, double variation, int layers, double triplet,
-                           int seed, int bar_index, rg_ev_t ev_out[]) {
+                           int seed, int bar_index, double rep_chance, int rep_rate, int rep_gate, int rep_pos, double rep_decay, rg_ev_t ev_out[]) {
     const rg_preset_t *P = &RG_PRESETS[pi];
     uint64_t ticks[17]; int present[17], base_q[17][4]; int pad, g, k, b;
     char key[64];
@@ -199,21 +245,30 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         if (v > 127) { v = 127; }
         if (n < MAX_EV) { ev_out[n].tick = t; ev_out[n].pad = pad; ev_out[n].vel = v; n++; }
     }
-    return n;
+    return beat_repeat(ev_out, n, seed, bar_index, rep_chance, rep_rate, rep_gate, rep_pos, rep_decay);
 }
 
 /* ---------- parameters ---------- */
-enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_BPM, NP };
-typedef struct { const char *key, *name, *tag; int lo, hi, def; } prm_t;
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_BPM, NP };
+typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *const *opts, *const *sopts; } prm_t;
+static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
+static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
+static const char *const O_GATE[] = { "1/2", "1", "2", "4" };
+static const char *const O_POS[] = { "Start", "Mid", "End", "Random" }, *const S_POS[] = { "STRT", "MID", "END", "RND" };
 static const prm_t PRM[NP] = {
-    { "density",   "Density",    "DENS", 0, 100, 50 },
-    { "variation", "Variation",  "VAR",  0, 100, 30 },
-    { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 },
-    { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
-    { "layers",    "Layers",     "LAYR", 1, 16, 16 },
-    { "regen",     "Regen",      "NEW",  0, 1, 0 },
-    { "swap",      "Swap",       "SWAP", 0, 1, 0 },
-    { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },
+    { "density",   "Density",    "DENS", 0, 100, 50 , 0, 0 },
+    { "variation", "Variation",  "VAR",  0, 100, 30 , 0, 0 },
+    { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 , 0, 0 },
+    { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 , 0, 0 },
+    { "layers",    "Layers",     "LAYR", 1, 16, 16 , 0, 0 },
+    { "regen",     "Regen",      "NEW",  0, 1, 0 , 0, 0 },
+    { "swap",      "Swap",       "SWAP", 0, 1, 0, O_ONOFF, S_ONOFF },
+    { "repeat",    "Repeat",     "REP",  0, 100, 0 , 0, 0 },
+    { "rate",      "Rate",       "RATE", 0, 4, 1, O_RATE, O_RATE },
+    { "gate",      "Gate",       "GATE", 0, 3, 1, O_GATE, O_GATE },
+    { "pos",       "Position",   "POS",  0, 3, 2, O_POS, S_POS },
+    { "decay",     "Decay",      "DCY",  0, 100, 20 , 0, 0 },
+    { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 , 0, 0 },
 };
 
 typedef struct { int note, due; } pend_t;
@@ -268,7 +323,8 @@ static void set_value(inst_t *I, int i, int val) {
 }
 static void latch_bar(inst_t *I, int bar) {
     I->l_pi = I->v[P_STYLE]; I->l_dens = I->v[P_DENS]; I->l_var = I->v[P_VAR]; I->l_trip = I->v[P_TRIP]; I->l_layers = I->v[P_LAYERS];
-    I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar, I->ev);
+    I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar,
+                             I->v[P_REPEAT] / 100.0, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->ev);
     I->cur_bar = bar;
 }
 static void emit_tick(inst_t *I, int tick) {
@@ -336,9 +392,9 @@ static void rg_set(void *p, const char *k, const char *v) {
     if (!I || !k || !v) return;
     if (!strcmp(k, "state")) {                          /* exact restore: style first (it resets the feel), then every value, then the seed */
         const char *f;
-        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP };
+        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY };
         int o;
-        for (o = 0; o < 6; o++) {
+        for (o = 0; o < 11; o++) {
             char q[32]; snprintf(q, sizeof q, "\"%s\":", PRM[ORDER[o]].key);
             if ((f = strstr(v, q))) set_value(I, ORDER[o], atoi(f + strlen(q)));
         }
@@ -348,7 +404,7 @@ static void rg_set(void *p, const char *k, const char *v) {
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         int val = atoi(v);
         if (i == P_STYLE) { int j; for (j = 0; j < RG_NPRESET; j++) if (!strcmp(v, RG_PRESETS[j].id)) val = j; }
-        if (i == P_SWAP) { if (!strcmp(v, "On")) val = 1; else if (!strcmp(v, "Off")) val = 0; }
+        if (PRM[i].opts) { int j; for (j = 0; j <= PRM[i].hi - PRM[i].lo; j++) if (!strcmp(v, PRM[i].opts[j])) val = PRM[i].lo + j; }
         set_value(I, i, val); return;
     }
 }
@@ -359,10 +415,12 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
     if (!I || !k || !buf || len <= 0) return -1;
     if (!strncmp(k, "debug_bar:", 10)) {
         char id[40]; int seed, bar, layers, pi = -1, n, j; double d, v, t; rg_ev_t ev[MAX_EV]; int pos = 0;
-        if (sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf", id, &seed, &bar, &layers, &d, &v, &t) != 7) return -1;
+        double rc = 0.0, rd = 0.2; int rr = 1, rg = 1, rp = 2, ns;
+        ns = sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf:%lf:%d:%d:%d:%lf", id, &seed, &bar, &layers, &d, &v, &t, &rc, &rr, &rg, &rp, &rd);
+        if (ns != 7 && ns != 12) return -1;
         for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
         if (pi < 0) return -1;
-        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, ev);
+        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, rc, rr, rg, rp, rd, ev);
         buf[0] = 0;
         for (j = 0; j < n; j++) {
             int w = snprintf(buf + pos, (size_t)(len - pos), "%s%d:%d:%d", j ? " " : "", ev[j].tick, ev[j].pad, ev[j].vel);
@@ -372,11 +430,11 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         return pos;
     }
     if (!strcmp(k, "state"))
-        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"seed\":%d}",
-            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->seed);
+        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"seed\":%d}",
+            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->seed);
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
-        if (i == P_SWAP) RET("%s", I->v[i] ? "On" : "Off");
+        if (PRM[i].opts) RET("%s", PRM[i].opts[I->v[i] - PRM[i].lo]);
         RET("%d", I->v[i]);
     }
     if (!strcmp(k, "step_leds") || !strcmp(k, "pad_leds")) {
@@ -391,7 +449,8 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         static const int PRIO[16] = { 1, 16, 2, 3, 5, 6, 7, 15, 4, 8, 9, 10, 11, 12, 13, 14 };
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
-            { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0, pv); e = pv; }
+            { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
+                                    I->v[P_REPEAT] / 100.0, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, pv); e = pv; }
         memset(stepmask, 0, sizeof stepmask);
         for (j = 0; j < n; j++) {                           /* tick -> step: 0,3,6,9 binary slots; triplet 4 -> step 1, 8 -> step 3 */
             int st = (e[j].tick % TPB + 1) / 3;
@@ -437,8 +496,13 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
                 n += snprintf(buf + n, (size_t)(len - n), "],\"short_options\":[");
                 for (j = 0; j < RG_NPRESET && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", RG_PRESETS[j].shortn);
                 n += snprintf(buf + n, (size_t)(len - n), "],\"peek\":false,\"default\":%d}", q->def);
-            } else if (i == P_SWAP) {
-                n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"enum\",\"options_as_string\":true,\"options\":[\"Off\",\"On\"],\"short_options\":[\"OFF\",\"ON\"],\"peek\":false,\"default\":0}");
+            } else if (q->opts) {
+                int j;
+                n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"enum\",\"options_as_string\":true,\"options\":[");
+                for (j = 0; j <= q->hi - q->lo && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", q->opts[j]);
+                n += snprintf(buf + n, (size_t)(len - n), "],\"short_options\":[");
+                for (j = 0; j <= q->hi - q->lo && n < len; j++) n += snprintf(buf + n, (size_t)(len - n), "%s\"%s\"", j ? "," : "", q->sopts[j]);
+                n += snprintf(buf + n, (size_t)(len - n), "],\"peek\":false,\"default\":%d}", q->def);
             } else n += snprintf(buf + n, (size_t)(len - n), "\"type\":\"int\",\"min\":%d,\"max\":%d,\"default\":%d,\"step\":1%s}", q->lo, q->hi, q->def, i == P_BPM ? ",\"readonly\":true" : "");
         }
         if (n < len) n += snprintf(buf + n, (size_t)(len - n), "]");

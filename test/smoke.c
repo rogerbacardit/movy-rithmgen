@@ -62,12 +62,16 @@ int main(int argc, char **argv) {
     /* (a) golden */
     f = fopen("test/golden.txt", "r"); if (!f) { printf("no test/golden.txt\n"); return 1; }
     while (fgets(line, sizeof line, f)) {
-        char pre[40], d[16], v[16], t[16], key[256], *bar_, *exp; int seed, bar, layers, k;
+        char pre[40], d[16], v[16], t[16], rc[16], rr[16], rg[16], rp[16], rd[16], key[256], *bar_, *exp, *bp; int seed, bar, layers, k, ns;
         size_t ln = strlen(line); while (ln && (line[ln - 1] == '\n' || line[ln - 1] == '\r')) line[--ln] = 0;
-        if (sscanf(line, "%39s %d %d %d %15s %15s %15s |%n", pre, &seed, &bar, &layers, d, v, t, &k) != 7) { CHECK(0, "bad golden line %d", gl); continue; }
+        bp = strchr(line, '|'); if (!bp) { CHECK(0, "bad golden line %d", gl); continue; }
+        *bp = 0; k = (int)(bp - line) + 1;
+        ns = sscanf(line, "%39s %d %d %d %15s %15s %15s %15s %15s %15s %15s %15s", pre, &seed, &bar, &layers, d, v, t, rc, rr, rg, rp, rd);
+        if (ns == 12) snprintf(key, sizeof key, "debug_bar:%s:%d:%d:%d:%s:%s:%s:%s:%s:%s:%s:%s", pre, seed, bar, layers, d, v, t, rc, rr, rg, rp, rd);
+        else if (ns == 7) snprintf(key, sizeof key, "debug_bar:%s:%d:%d:%d:%s:%s:%s", pre, seed, bar, layers, d, v, t);
+        else { CHECK(0, "bad golden line %d", gl); continue; }
         (void)bar_;
         exp = line + k; while (*exp == ' ') exp++;
-        snprintf(key, sizeof key, "debug_bar:%s:%d:%d:%d:%s:%s:%s", pre, seed, bar, layers, d, v, t);
         gl++;
         if (strcmp(gp(key), exp) != 0) { gfail++; CHECK(0, "golden mismatch: %s\n  want: %s\n  got:  %s", key, exp, gp(key)); }
     }
@@ -188,6 +192,11 @@ int main(int argc, char **argv) {
       CHECK(strncmp(pb + 4, "7D", 2) != 0, "with Swap the snare leaves pad 3");
       CHECK(strncmp(pb + 36, "7D", 2) == 0, "with Swap the snare lights pad 19 (note 54), got %.2s", pb + 36);
       CHECK(strncmp(pb, "7F", 2) == 0, "kick never moves"); sp("swap", "Off"); }
+    /* Beat Repeat params */
+    CHECK(atoi(gp("repeat")) == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");
+    sp("rate", "1/16T"); CHECK(strcmp(gp("rate"), "1/16T") == 0, "rate set by text"); sp("rate", "1/8");
+    sp("pos", "Random"); CHECK(strcmp(gp("pos"), "Random") == 0, "pos set by text"); sp("pos", "End");
+    CHECK(strstr(gp("chain_params"), "\"key\":\"repeat\"") && strstr(gp("chain_params"), "1/16T") && strstr(gp("chain_params"), "Random"), "chain_params lists the repeat params");
     A->destroy_instance(S);
     printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
     return fails ? 1 : 0;

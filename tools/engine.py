@@ -32,6 +32,10 @@ DEFAULT_INVARIANTS = {"kick_downbeat": True, "backbeat": True,
 ACCENT_PADS_NO_EARLY = ("P4", "P8", "P9", "P10", "P11", "P12", "P13", "P14")
 
 
+REPEAT_RATE_TICKS = (12, 6, 4, 3, 2)     # 1/4, 1/8, 1/8T, 1/16, 1/16T
+REPEAT_GATE_TICKS = (6, 12, 24, 48)      # 1/2 beat, 1, 2, 4 beats
+
+
 def load_data(root):
     with open(os.path.join(root, "data", "figures.json"), encoding="utf-8") as f:
         figures = json.load(f)
@@ -86,7 +90,8 @@ def _strength(t):
 
 
 def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
-                 triplet_mix=0.0, seed=1, bar_index=0, swap=False):
+                 triplet_mix=0.0, seed=1, bar_index=0, swap=False,
+                 repeat=0.0, rate=1, gate=1, pos=2, decay=0.2):
     active = [p for grp in preset["layer_order"] for p in grp][:max(1, layers)]   # layers = number of instruments (1..16), in the style's priority order
     rules = preset["rules"]
     base_figs = {}
@@ -212,5 +217,48 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                 v = vel["normal"]
             events.append({"tick": t, "pad": pad, "note": note,
                            "velocity": max(1, min(127, v))})
+    events = _beat_repeat(events, seed, bar_index, repeat, rate, gate, pos, decay)
     events.sort(key=lambda e: (e["tick"], e["pad"]))
     return events
+
+
+def _beat_repeat(events, seed, bar_index, chance, rate, gate, pos, decay):
+    """Beat Repeat: with probability `chance` a zone of the bar (gate length, placed at Start/Mid/End/Random)
+    keeps only its first slice (rate length) and repeats it, each repeat softer by `decay`."""
+    if chance <= 0.0:
+        return events
+    rng = Rng(f"{seed}:{bar_index}:rep")
+    r1 = rng.random()
+    r2 = rng.random()
+    if r1 >= chance:
+        return events
+    L = REPEAT_RATE_TICKS[rate]
+    G = REPEAT_GATE_TICKS[gate]
+    if pos == 0:
+        zs = 0
+    elif pos == 1:
+        zs = ((BAR_TICKS - G) // 2) // 12 * 12
+    elif pos == 2:
+        zs = BAR_TICKS - G
+    else:
+        zs = int(r2 * 4) * 12
+        if zs + G > BAR_TICKS:
+            zs = BAR_TICKS - G
+    ze = zs + G
+    if L >= G:
+        return events
+    slice_ev = [e for e in events if zs <= e["tick"] < zs + L]
+    if not slice_ev:
+        return events
+    out = [e for e in events if not (zs + L <= e["tick"] < ze)]
+    k = 1
+    f = 1.0
+    while zs + k * L < ze:
+        f *= (1.0 - decay)
+        for e in slice_ev:
+            t = e["tick"] + k * L
+            if t < ze:
+                out.append({"tick": t, "pad": e["pad"], "note": e["note"],
+                            "velocity": max(1, min(127, int(e["velocity"] * f)))})
+        k += 1
+    return out

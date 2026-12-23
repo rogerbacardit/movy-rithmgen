@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -24,12 +24,12 @@
           "knobs": [
             "density",
             "variation",
-            "triplet",
             "style",
             "layers",
-            "regen",
-            "swap",
-            "bpm_hint"
+            "repeat",
+            "rate",
+            "gate",
+            "pos"
           ],
           "params": [
             {
@@ -41,10 +41,6 @@
               "label": "Variation"
             },
             {
-              "key": "triplet",
-              "label": "Triplet mix"
-            },
-            {
               "key": "style",
               "label": "Style"
             },
@@ -53,16 +49,24 @@
               "label": "Layers"
             },
             {
-              "key": "regen",
-              "label": "Regen"
+              "key": "repeat",
+              "label": "Repeat"
             },
             {
-              "key": "swap",
-              "label": "Swap"
+              "key": "rate",
+              "label": "Rate"
             },
             {
-              "key": "bpm_hint",
-              "label": "BPM hint"
+              "key": "gate",
+              "label": "Gate"
+            },
+            {
+              "key": "pos",
+              "label": "Position"
+            },
+            {
+              "level": "page2",
+              "label": "More"
             },
             {
               "level": "v01",
@@ -353,6 +357,33 @@
           "name": "",
           "note": 67,
           "knobs": []
+        },
+        "page2": {
+          "name": "RithmGen 2",
+          "knobs": [
+            "regen",
+            "swap",
+            "decay",
+            "triplet"
+          ],
+          "params": [
+            {
+              "key": "regen",
+              "label": "Regen"
+            },
+            {
+              "key": "swap",
+              "label": "Swap"
+            },
+            {
+              "key": "decay",
+              "label": "Decay"
+            },
+            {
+              "key": "triplet",
+              "label": "Triplet mix"
+            }
+          ]
         }
       }
     }
@@ -409,6 +440,54 @@
       ],
       "default": "Off",
       "note": "second pad bank: every sound except kick/sub moves 16 notes up, same pattern"
+    },
+    "repeat": {
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 0,
+      "note": "Beat Repeat: chance that a bar gets a repeat zone"
+    },
+    "rate": {
+      "type": "enum",
+      "values": [
+        "1/4",
+        "1/8",
+        "1/8T",
+        "1/16",
+        "1/16T"
+      ],
+      "default": "1/8",
+      "note": "size of the repeated slice"
+    },
+    "gate": {
+      "type": "enum",
+      "values": [
+        "1/2",
+        "1",
+        "2",
+        "4"
+      ],
+      "default": "1",
+      "note": "length of the repeat zone in beats"
+    },
+    "pos": {
+      "type": "enum",
+      "values": [
+        "Start",
+        "Mid",
+        "End",
+        "Random"
+      ],
+      "default": "End",
+      "note": "where the repeat zone sits in the bar"
+    },
+    "decay": {
+      "type": "int",
+      "min": 0,
+      "max": 100,
+      "default": 20,
+      "note": "each repeat is this percent softer than the previous one"
     }
   }
 }
