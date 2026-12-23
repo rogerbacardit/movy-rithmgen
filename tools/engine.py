@@ -107,7 +107,7 @@ def _to_gaps(ts, busy, order):
 def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                  triplet_mix=0.0, seed=1, bar_index=0, swap=False,
                  repeat=0.0, rate=1, gate=1, pos=2, decay=0.2, follow=None):
-    """follow = (kick ticks, snare ticks) played by the user: those two are never generated and the rest adapts to them.
+    """follow = (kick ticks, snare ticks[, pads the user plays, kept silent here]) played by the user: those two are never generated and the rest adapts to them.
     Both empty = nothing heard yet: only a plain eighth-note closed hat."""
     active = [p for grp in preset["layer_order"] for p in grp][:max(1, layers)]   # layers = number of instruments (1..16), in the style's priority order
     rules = preset["rules"]
@@ -233,6 +233,8 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
             if pad in ticks:
                 ticks[pad] = _to_gaps(ticks[pad], fk if pad == "P6" else fk | fs,
                                       (6, 9, 3) if pad == "P6" else (9, 6, 3))
+        for pad in follow[2] if len(follow) > 2 else ():
+            ticks.pop(pad, None)
     if "P5" in ticks and "P6" in ticks:
         ticks["P5"] -= ticks["P6"]
 

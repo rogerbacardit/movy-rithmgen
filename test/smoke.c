@@ -310,6 +310,22 @@ int main(int argc, char **argv) {
         }
         CHECK(NR == 2 && R[0].tick == 0 && R[1].tick == 54, "edit followed on the next bar (%d, %d)", NR, NR > 1 ? R[1].tick : -1);
         g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
+        /* a kit with its snare on pad 37 (Move's "LDre Mellow Kit"): heard as the snare, and the rim generator stays off it */
+        sp("regen", "1");
+        for (i = 0; i < 12 * 48; i++) {
+            const uint8_t k[3] = { 0x90, 36, 110 }, s[3] = { 0x90, 37, 110 };
+            if (i == 0) NR = 0;
+            g_beat = i / 12.0 + 0.004;
+            if (i % 48 == 0) A->process_midi(S, k, 3, o, l, 16);
+            if (i % 48 == 12 || i % 48 == 36) A->process_midi(S, s, 3, o, l, 16);
+            b = A->tick(S, 128, 44100, o, l, 16);
+            for (j = 0; j < b; j++) if (o[j][0] == 0x99 && i >= 96) { R[NR].tick = i % 48; R[NR].note = o[j][1]; NR++; }
+        }
+        { int claps = 0, bad = 0, hats = 0;
+          for (j = 0; j < NR; j++) { if (R[j].note == 36 || R[j].note == 37 || R[j].note == 38) bad++; if (R[j].note == 42) hats++;
+              if (R[j].note == 39) { claps++; if (R[j].tick != 12 && R[j].tick != 36) bad++; } }
+          CHECK(claps && hats && !bad, "snare on 37: claps %d hats %d bad %d", claps, hats, bad); }
+        g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
         sp("follow", "Off"); memset(onstate, 0, sizeof onstate);
     }
     /* Beat Repeat params */

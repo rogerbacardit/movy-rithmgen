@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",

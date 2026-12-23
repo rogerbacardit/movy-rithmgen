@@ -42,12 +42,13 @@ def main():
                 for layers in (2, 6, 16):
                     for d in (0.0, 0.5, 1.0):
                         for v in (0.0, 0.6):
-                            for k, s in grooves:
+                            for gi, (k, s) in enumerate(grooves):
+                                mute = ((), (4,), (3, 5), (6, 16))[gi % 4]
                                 ev = engine.generate_bar(presets[pid], fig, density=d, variation=v, layers=layers,
-                                                         seed=seed, bar_index=bar, follow=(k, s))
+                                                         seed=seed, bar_index=bar, follow=(k, s, ["P%d" % p for p in mute]))
                                 body = " ".join("%d:%s:%d" % (e["tick"], e["pad"][1:], e["velocity"]) for e in ev)
-                                lines.append("F %s %d %d %d %s %s %x %x | %s" % (
-                                    pid, seed, bar, layers, d, v, sum(1 << t for t in k), sum(1 << t for t in s), body))
+                                lines.append("F %s %d %d %d %s %s %x %x %x | %s" % (
+                                    pid, seed, bar, layers, d, v, sum(1 << t for t in k), sum(1 << t for t in s), sum(1 << p for p in mute), body))
     with open(os.path.join(ROOT, "test", "golden.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 

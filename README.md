@@ -51,13 +51,15 @@ Suggested BPM is only displayed; Move's tempo is never changed. Presets are plai
 
 - Your kick and snare are never added to, removed or moved, even at full Density.
 - The sub 808 plays on your kicks, claps back your main snare hits, the open hat avoids the kick, and toms and percussion move to the gaps.
+- The snare is note 38; if you do not use it, whatever you play on 37, 39 or 40 counts as the snare (many kits keep it there).
+- Any sound you play yourself is yours: RithmGen stays off that pad.
 - Phrases of 1, 2 or 4 bars are recognised. Edits are followed on the next bar in a 1-bar clip. Pressing Play again starts already adapted.
 - With no snare, claps keep the style's own backbeat. Bars with neither kick nor snare get only the hat.
 - Style, Density, Variation, Layers and Repeat act on the generated part. The 16 steps show your clip.
 
 ## Swap (page 2)
 
-Same pattern, different pads: every sound except kick and sub moves 16 notes up to the second pad bank (snare 38 to 54, hats 42 to 58...), so you can play the original pads against the generated groove. Pad colours follow.
+Same pattern, different pads: every sound except kick and sub moves 16 notes up to the second pad bank (snare 38 to 54, hats 42 to 58...), so you can play the original pads against the generated groove. **Needs a kit with sounds on notes 52-67**: Move's stock kits stop at 51, so with Swap On only the kick is left. Pad colours follow.
 
 ## Drum map
 
