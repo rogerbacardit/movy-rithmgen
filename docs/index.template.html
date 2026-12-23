@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RithmGen for Ableton Move</title>
 <meta name="description" content="A drum pattern generator MIDI FX for Movy on the Ableton Move: {{NSTYLES}} styles, Beat Repeat, and a Follow mode that builds the kit around your own kick and snare.">
+<meta property="og:title" content="RithmGen for Ableton Move">
+<meta property="og:description" content="A drum pattern generator for Movy: {{NSTYLES}} styles, or build the kit around your own kick and snare.">
+<meta property="og:image" content="https://rogerbacardit.github.io/movy-rithmgen/img/device.png">
 <style>
 :root{--bg:#14161a;--panel:#1c1f25;--line:#2a2e36;--fg:#eceef2;--dim:#9aa1ae;--acc:#ffd640;--blue:#5a96ff}
 *{box-sizing:border-box}
@@ -19,6 +22,7 @@ h2+p{color:var(--dim);margin:0 0 24px;max-width:640px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
 figure{margin:0;min-width:0}
 .two img{width:100%;display:block;image-rendering:pixelated;border:1px solid var(--line);border-radius:12px}
+.hero{margin-top:40px}.hero img{width:100%;display:block;border-radius:14px}
 figcaption{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
 figcaption b{color:var(--fg);font-size:16px}figcaption i{color:var(--acc);font:600 12px ui-monospace,Menlo,monospace}
 .box,.styles figure{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px 16px}
@@ -50,6 +54,7 @@ a{color:var(--blue)}
   <div class="tag">MIDI FX &middot; Movy &middot; Ableton Move</div>
   <h1>RithmGen</h1>
   <p class="lead">A drummer for your Move. Press Play and it writes a groove in one of {{NSTYLES}} styles, or give it your kick and snare and it builds the rest of the kit around them. Capture puts the result in the clip.</p>
+  <figure class="hero"><img src="img/device.png" alt="RithmGen running on the Ableton Move"><figcaption>RithmGen on the Move: one color per sound, bright when it plays in this bar.</figcaption></figure>
 </header>
 
 <h2 style="margin-top:8px">Start here</h2>

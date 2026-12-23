@@ -109,7 +109,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     }
   },
   { /* pop_rock_alt */
-    "pop_rock_alt", "Pop-Rock Alternativo", 100,
+    "pop_rock_alt", "Alternative Pop-Rock", 100,
     8, {1, 1, 1, 1, 1, 3, 2, 6}, {{1}, {2}, {5}, {6}, {11}, {8, 9, 10}, {4, 15}, {16, 3, 7, 12, 13, 14}},
     115, 92, 52,
     50, 35, 0, 7,
@@ -305,7 +305,7 @@ static const rg_preset_t RG_PRESETS[RG_NPRESET] = {
     }
   },
   { /* dembow */
-    "dembow", "Dembow Dominicano", 118,
+    "dembow", "Dominican Dembow", 118,
     8, {1, 1, 1, 1, 1, 1, 1, 9}, {{1}, {2}, {5}, {3}, {16}, {13}, {10}, {4, 6, 7, 8, 9, 11, 12, 14, 15}},
     90, 70, 42,
     50, 25, 0, 7,

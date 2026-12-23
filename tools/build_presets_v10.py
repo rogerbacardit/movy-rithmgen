@@ -30,7 +30,7 @@ STYLES = {
         "shaker": (["..x. ..x. ..x. ..x.", SIXTEENTHS], (44, 56, 38)),
         "rim": ([".... .... .... ...x", ".... .x.. .... .x.x"], (70, 70, 64)),
         "high": ([".... .... .... ....", ".... .... .... ..xx"], (80, 84, 74))}),
-    "dembow": ("Dembow Dominicano", "DMBW", 118, 25, "k", {
+    "dembow": ("Dominican Dembow", "DMBW", 118, 25, "k", {
         "kick": (["x..x x... x..x x...", "x... x..x x... x..x"], (118, 96, 98)),
         "snare": (["...x ..x. ...x ..xx", "...x ..x. ..xx ..x."], (104, 112, 106)),
         "hat": ([SIXTEENTHS, "x.xx x.xx x.xx xxxx"], (68, 60, 46)),

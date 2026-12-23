@@ -4,7 +4,9 @@ A drum pattern generator **MIDI FX** for Movy on the Ableton Move. Press Play an
 
 It makes notes, not sound: put a drum kit after it on the track. The patterns are not random hits. Each sound picks a rhythmic figure for each beat from rules written for the style.
 
-Guía en español: [README.es.md](README.es.md). Illustrated page: [docs/index.html](docs/index.html). How the engine works: [docs/SPEC.md](docs/SPEC.md).
+**Illustrated page: https://rogerbacardit.github.io/movy-rithmgen/** How the engine works: [docs/SPEC.md](docs/SPEC.md).
+
+<img src="docs/img/device.png" alt="RithmGen running on the Ableton Move">
 
 | Page 1 | Page 2 |
 |---|---|
@@ -70,14 +72,14 @@ All controls act on the whole pattern, not on one pad. Changes are heard from th
 |---|---|---|
 | French Touch / House | 120 | four on the floor, open hat on every offbeat, clap on 2 and 4, soft 16th hats and shaker, sub pumping the offbeats |
 | Industrial / Alt-Rock | 90 | heavy and mechanical: syncopated kick (1, & of 2, 3), cracking snare, flat 8th hats with a 16th burst at the end, sparse metal hits |
-| Pop-Rock Alternativo | 100 | kick on 1, the & of 2 and 3; snare 2 and 4; steady accented eighth hats; crash on phrase openings |
+| Alternative Pop-Rock | 100 | kick on 1, the & of 2 and 3; snare 2 and 4; steady accented eighth hats; crash on phrase openings |
 | Minimal | 118 | very sparse, lots of space |
 | Full / Big Beat | 128 | busy: 16th hats, shaker, toms, triplets |
 | Jazz Fusion | 112 | swung ride, foot hat, comping kick, ghost snares |
 | Bossa Nova | 120 | rim clave, surdo-like kick, no backbeat |
 | Experimental | 100 | odd syncopation, active toms and cowbell |
 | Reggaeton | 92 | dembow snare over a four-beat kick, sub on 1 and 3 |
-| Dembow Dominicano | 118 | faster and choppier dembow, 16th hats |
+| Dominican Dembow | 118 | faster and choppier dembow, 16th hats |
 | Dancehall | 100 | 3-3-2 kick, clean backbeat, answering rim |
 | Reggae One Drop | 75 | kick and rim together on beat 3 only, accented offbeat hats |
 | Dub Steppers | 140 | four on the floor, snare on 3, lots of air |

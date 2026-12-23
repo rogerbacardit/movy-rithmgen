@@ -102,7 +102,7 @@ pop = {
     "P14": every(REST),
 }
 build("pop-rock-alt.json", {
-    "id": "pop_rock_alt", "name": "Pop-Rock Alternativo", "suggested_bpm": 100, "kit": "TR-8S Rock",
+    "id": "pop_rock_alt", "name": "Alternative Pop-Rock", "suggested_bpm": 100, "kit": "TR-8S Rock",
     "swing_default": 0.0, "defaults": {"density": 50, "variation": 35, "triplet": 0, "layers": 7},
     "invariants": {"kick_downbeat": True, "backbeat": True, "accent_early": False, "max_kick": 6},
     "layer_order": [["P1"], ["P2"], ["P5"], ["P6"], ["P11"], ["P8", "P9", "P10"], ["P4", "P15"], ["P16", "P3", "P7", "P12", "P13", "P14"]],
