@@ -152,12 +152,13 @@ a{color:var(--blue)}
 </div>
 
 <h2>Install</h2>
-<p>From a clone of the repository, with an aarch64-linux-gnu C compiler.</p>
-<pre>make arm
-scp -r build/stage/rithmgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/</pre>
+<p>With the Move on the same network and SSH access set up, run this on your computer. It also updates an older version.</p>
+<pre>curl -L https://github.com/rogerbacardit/movy-rithmgen/releases/latest/download/rithmgen-module.tar.gz | \
+  ssh ableton@move.local 'cd /data/UserData/schwung/modules/midi_fx &amp;&amp; rm -rf rithmgen &amp;&amp; tar -xzf -'
+</pre>
 <p style="color:var(--dim)">Then power the Move fully off and on. Capture needs a Movy build that records notes made by a MIDI FX.</p>
 
-<footer>RithmGen 0.11.1 &middot; <a href="https://github.com/rogerbacardit/movy-rithmgen">Source and technical spec</a></footer>
+<footer>RithmGen 0.11.1 &middot; <a href="https://github.com/rogerbacardit/movy-rithmgen">Source and technical spec</a> &middot; MIT license</footer>
 </main>
 </body>
 </html>
