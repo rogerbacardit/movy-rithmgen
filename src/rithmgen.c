@@ -350,7 +350,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         if (!strcmp(k, "pad_leds")) {
             int col[32], p;
             if (len < 65) return -1;
-            memset(col, 0, sizeof col);
+            for (p = 0; p < 32; p++) col[p] = 123;           /* no instrument on this pad: soft grey, never off */
             for (p = 1; p <= 16; p++) {                      /* reference pass: both banks show every instrument, dim */
                 int a = RG_PAD_NOTE[p] - 36, bnk = RG_PAD_NOTE[p] + 16 - 36;
                 if (a >= 0 && a < 32) col[a] = DIM[p];
