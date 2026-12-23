@@ -188,9 +188,13 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         pad = pad_order[i];
         if (!present[pad] || !(ticks[pad] >> t & 1)) continue;
         int v;
-        if ((pad == 2 || pad == 3) && t == 45) v = P->vel_ghost;
-        else if (t % TPB == 0) v = P->vel_down;
-        else v = P->vel_normal;
+        {
+            int cls = t % 12 == 0 ? 0 : t % 12 == 6 ? 1 : t % 3 == 0 ? 2 : 3;
+            if ((pad == 2 || pad == 3) && t == 45) v = P->vel_ghost;
+            else if (P->pvel[pad][cls] >= 0) v = P->pvel[pad][cls];
+            else if (t % TPB == 0) v = P->vel_down;
+            else v = P->vel_normal;
+        }
         if (v < 1) { v = 1; }
         if (v > 127) { v = 127; }
         if (n < MAX_EV) { ev_out[n].tick = t; ev_out[n].pad = pad; ev_out[n].vel = v; n++; }

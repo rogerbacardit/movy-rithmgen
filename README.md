@@ -27,9 +27,9 @@ Eight styles on the Style knob. Each brings its own Density, Variation, Triplet 
 
 | Style | BPM | Character |
 |---|---|---|
-| French Touch / House | 120 | TR-909 Detroit, four on the floor |
-| Industrial / Alt-Rock | 90 | FM kit, heavy and sparse |
-| Pop-Rock Alternativo | 100 | kick 1 and 3 with a push, snare 2 and 4, eighth hats |
+| French Touch / House | 120 | four on the floor, open hat on every offbeat, clap on 2 and 4, soft 16th hats and shaker, sub pumping the offbeats |
+| Industrial / Alt-Rock | 90 | heavy and mechanical: syncopated kick (1, & of 2, 3), cracking snare, flat 8th hats with a 16th burst at the end, sparse metal hits |
+| Pop-Rock Alternativo | 100 | kick on 1, the & of 2 and 3; snare 2 and 4; steady accented eighth hats; crash on phrase openings |
 | Minimal | 118 | very sparse, lots of space |
 | Full / Big Beat | 128 | busy: 16th hats, shaker, toms, triplets |
 | Jazz Fusion | 112 | swung ride, foot hat, comping kick, ghost snares |

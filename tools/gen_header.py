@@ -48,6 +48,7 @@ def main():
           "    int def_dens, def_var, def_trip, def_layers;",
           "    int inv_kick, inv_back, inv_early, inv_maxkick;",
           "    const char *shortn;",
+          "    int pvel[17][4];   /* per-pad velocity by tick class: beat, off(&), sixteenth, other; -1 = use the style default */",
           "    rg_rule_t rules[17];",
           "} rg_preset_t;",
           "static const rg_preset_t RG_PRESETS[RG_NPRESET] = {"]
@@ -65,6 +66,12 @@ def main():
         o.append("    %d, %d, %d, %d," % (d["density"], d["variation"], d["triplet"], d["layers"]))
         o.append("    %d, %d, %d, %d," % (int(iv["kick_downbeat"]), int(iv["backbeat"]), int(iv["accent_early"]), iv["max_kick"]))
         o.append('    "%s",' % SHORT[pid])
+        pvd = p.get("pad_velocity", {})
+        rows = []
+        for i in range(17):
+            d = pvd.get("P%d" % i, {}) if i else {}
+            rows.append("{%s}" % ", ".join(str(d.get(k, -1)) for k in ("beat", "off", "sixteenth", "other")))
+        o.append("    {%s}," % ", ".join(rows))
         o.append("    {")
         o.append("      {0, 0, 0.0, {{0}}},  /* unused index 0 */")
         for i in range(1, 17):

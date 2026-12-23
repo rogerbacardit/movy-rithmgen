@@ -200,8 +200,12 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
         if swap and pad not in SWAP_EXEMPT:
             note += SWAP_OFFSET
         for t in ts:
+            pv = preset.get("pad_velocity", {}).get(pad, {})
+            cls = "beat" if t % 12 == 0 else "off" if t % 12 == 6 else "sixteenth" if t % 3 == 0 else "other"
             if pad in ("P2", "P3") and t == 45:
                 v = vel["ghost"]
+            elif cls in pv:
+                v = pv[cls]
             elif t % TICKS_PER_BEAT == 0:
                 v = vel["beat_downbeat"]
             else:

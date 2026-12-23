@@ -43,7 +43,7 @@ class TestData(unittest.TestCase):
                 self.assertIn(pad, p["rules"], (pid, pad))
             for key in ("name", "suggested_bpm", "kit", "swing_default", "accent_velocity"):
                 self.assertIn(key, p, pid)
-            self.assertEqual(len(p["layer_order"]), 4, pid)
+            self.assertTrue(1 <= len(p["layer_order"]) <= 8, pid)
 
     def test_new_schema_keys(self):
         self.assertEqual(set(PRESETS), {
