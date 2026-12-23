@@ -333,10 +333,11 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         /* Pattern view, one colour per instrument (not note flashes).
          * pad_leds: 32 rack pads (note 36+v), lit in the colour of their instrument when it plays in this bar, dim grey otherwise.
          * step_leds: 16 steps, coloured by the most important instrument hitting that step; playhead = white on empty steps. */
-        static const uint8_t COL[17] = { 0, 127 /*P1 kick red*/, 125 /*P2 snare blue*/, 16 /*P3 clap light blue*/, 23 /*P4 rim violet*/,
-            7 /*P5 closed hat yellow*/, 8 /*P6 open hat amber*/, 9 /*P7 shaker lime*/, 3 /*P8 low tom orange*/, 3, 3,
-            120 /*P11 crash white*/, 120 /*P12 ride white*/, 26 /*P13 cowbell magenta*/, 26 /*P14 woodblock magenta*/, 13 /*P15 tamb green*/, 2 /*P16 sub dark red*/ };
-        static const uint8_t DIM[17] = { 0, 67, 101, 96, 107, 73, 73, 83, 71, 71, 71, 123, 123, 111, 111, 85, 68 };   /* same hue, ~30%: in the kit but silent this bar */
+        /* one distinct hue per instrument (palette indices checked on the Move mirror) */
+        static const uint8_t COL[17] = { 0, 127 /*P1 kick red*/, 125 /*P2 snare blue*/, 46 /*P3 clap cyan*/, 23 /*P4 rim violet*/,
+            7 /*P5 closed hat yellow*/, 38 /*P6 open hat light orange*/, 9 /*P7 shaker lime*/, 3 /*P8 low tom orange*/, 28 /*P9 mid tom brown*/, 37 /*P10 hi tom salmon*/,
+            15 /*P11 crash teal*/, 16 /*P12 ride sky blue*/, 26 /*P13 cowbell magenta*/, 30 /*P14 woodblock olive*/, 126 /*P15 tamb green*/, 25 /*P16 sub pink-red*/ };
+        static const uint8_t DIM[17] = { 0, 67, 101, 96, 107, 73, 71, 87, 71, 78, 73, 96, 103, 111, 78, 85, 68 };   /* same hue, ~30% */
         static const int PRIO[16] = { 1, 16, 2, 3, 5, 6, 7, 15, 4, 8, 9, 10, 11, 12, 13, 14 };
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
@@ -350,7 +351,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         if (!strcmp(k, "pad_leds")) {
             int col[32], p;
             if (len < 65) return -1;
-            for (p = 0; p < 32; p++) col[p] = 123;           /* no instrument on this pad: soft grey, never off */
+            for (p = 0; p < 32; p++) col[p] = 115;           /* no instrument on this pad: dim blue, never off */
             for (p = 1; p <= 16; p++) {                      /* reference pass: both banks show every instrument, dim */
                 int a = RG_PAD_NOTE[p] - 36, bnk = RG_PAD_NOTE[p] + 16 - 36;
                 if (a >= 0 && a < 32) col[a] = DIM[p];
@@ -366,7 +367,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         if (len < 33) return -1;
         int play = (I->last_tick >= 0) ? (I->last_tick % BAR_TICKS) / 3 : -1;
         for (s2 = 0; s2 < 16; s2++) {
-            int c = (s2 % 4 == 0) ? 118 : 119, p;           /* empty step: light grey on each beat start, dark grey elsewhere */
+            int c = (s2 % 4 == 0) ? 115 : 119, p;           /* empty step: dim blue on each beat start, near-black elsewhere */
             for (p = 0; p < 16; p++) if (stepmask[s2] >> PRIO[p] & 1u) { c = COL[PRIO[p]]; break; }
             if (s2 == play && !stepmask[s2]) c = 120;
             snprintf(buf + s2 * 2, 3, "%02X", c);
