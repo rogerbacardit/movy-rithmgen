@@ -66,6 +66,15 @@ int main(int argc, char **argv) {
     while (fgets(line, sizeof line, f)) {
         char pre[40], d[16], v[16], t[16], rc[16], rr[16], rg[16], rp[16], rd[16], key[256], *bar_, *exp, *bp; int seed, bar, layers, k, ns;
         size_t ln = strlen(line); while (ln && (line[ln - 1] == '\n' || line[ln - 1] == '\r')) line[--ln] = 0;
+        if (line[0] == 'F') {                       /* Follow */
+            char *q; bp = strstr(line, " | "); if (!bp) { bp = strstr(line, " |"); }
+            if (!bp) { CHECK(0, "bad follow line"); continue; }
+            exp = bp + 2; while (*exp == ' ') exp++;
+            *bp = 0; for (q = line; *q; q++) if (*q == ' ') *q = ':';
+            snprintf(key, sizeof key, "debug_bar:%s", line); gl++;
+            if (strcmp(gp(key), exp) != 0) { gfail++; CHECK(0, "golden mismatch: %s\n  want: %s\n  got:  %s", key, exp, gp(key)); }
+            continue;
+        }
         bp = strchr(line, '|'); if (!bp) { CHECK(0, "bad golden line %d", gl); continue; }
         *bp = 0; k = (int)(bp - line) + 1;
         ns = sscanf(line, "%39s %d %d %d %15s %15s %15s %15s %15s %15s %15s %15s", pre, &seed, &bar, &layers, d, v, t, rc, rr, rg, rp, rd);
@@ -259,6 +268,49 @@ int main(int argc, char **argv) {
         }
         sp("play", "On");
         g_beat = -1.0; nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0;
+    }
+    /* Follow: the user's kick and snare come through process_midi; the rest adapts to them */
+    {
+        int r, i, j, b; uint8_t o[16][3]; int l[16];
+        static const int K1[] = { 0, 18, 30, -1 }, K2[] = { 0, 9, 24, -1 }, SN[] = { 12, 36, -1 };
+        const int *ph[4] = { K1, K1, K1, K2 };
+        sp("style", "french_touch"); sp("layers", "16"); sp("density", "100"); sp("variation", "50"); sp("swap", "Off");
+        CHECK(!strcmp(gp("follow"), "Off"), "Follow starts Off"); sp("follow", "On");
+        CHECK(strstr(gp("state"), "\"follow\":1") != NULL, "Follow is saved");
+        CHECK(gp("step_leds")[0] == 0, "steps belong to the clip");
+        for (r = 0; r < 2; r++) {                    /* second Play starts already adapted */
+            const int bars = 12, *q;
+            NR = 0; memset(onstate, 0, sizeof onstate);
+            for (i = 0; i < bars * 48; i++) {
+                const uint8_t k[3] = { 0x90, 36, 110 }, s[3] = { 0x90, 38, 110 };
+                g_beat = i / 12.0 + 0.004;           /* as Movy does: the clip's note first, then the module's tick */
+                for (q = ph[i / 48 % 4]; *q >= 0; q++) if (*q == i % 48) A->process_midi(S, k, 3, o, l, 16);
+                for (q = SN; *q >= 0; q++) if (*q == i % 48) A->process_midi(S, s, 3, o, l, 16);
+                b = A->tick(S, 128, 44100, o, l, 16);
+                for (j = 0; j < b; j++) { R[NR].tick = i; R[NR].note = o[j][1]; R[NR].on = o[j][0] == 0x99; NR++; }
+            }
+            for (j = 0; j < NR; j++) if (R[j].on) CHECK(R[j].note != 36 && R[j].note != 38, "never plays the user's kick or snare");
+            for (j = 0; j < NR; j++) if (R[j].on && !r && R[j].tick < 48) CHECK(R[j].note == 42, "listening bar is hat only, got %d", R[j].note);
+            for (b = r ? 0 : 4; b < bars; b++) {     /* the sub plays exactly the kick of THIS bar of the 4-bar phrase */
+                unsigned long long want = 0, got = 0;
+                for (q = ph[b % 4]; *q >= 0; q++) want |= 1ULL << *q;
+                for (j = 0; j < NR; j++) if (R[j].on && R[j].note == 35 && R[j].tick / 48 == b) got |= 1ULL << (R[j].tick % 48);
+                CHECK(got == want, "play %d bar %d: sub %llx, kick %llx", r, b, got, want);
+            }
+            g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
+        }
+        /* a one-bar clip edited while it plays is followed on the next bar */
+        for (i = 0; i < 12 * 48; i++) {
+            const uint8_t k[3] = { 0x90, 36, 110 }; int kt = i / 48 < 10 ? 0 : 6;
+            if (i == 0) NR = 0;
+            g_beat = i / 12.0 + 0.004;
+            if (i % 48 == kt) A->process_midi(S, k, 3, o, l, 16);
+            b = A->tick(S, 128, 44100, o, l, 16);
+            for (j = 0; j < b; j++) if (o[j][0] == 0x99 && o[j][1] == 35 && i >= 480) { R[NR].tick = i - 480; NR++; }
+        }
+        CHECK(NR == 2 && R[0].tick == 0 && R[1].tick == 54, "edit followed on the next bar (%d, %d)", NR, NR > 1 ? R[1].tick : -1);
+        g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
+        sp("follow", "Off"); memset(onstate, 0, sizeof onstate);
     }
     /* Beat Repeat params */
     CHECK(strcmp(gp("repeat"), "Off") == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");

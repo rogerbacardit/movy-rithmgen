@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -365,7 +365,8 @@
             "swap",
             "decay",
             "triplet",
-            "play"
+            "play",
+            "follow"
           ],
           "params": [
             {
@@ -387,6 +388,10 @@
             {
               "key": "play",
               "label": "Play"
+            },
+            {
+              "key": "follow",
+              "label": "Follow"
             }
           ]
         }
@@ -506,6 +511,15 @@
       ],
       "default": "On",
       "note": "generator on/off; Movy's Capture turns it Off once the beat is in the clip"
+    },
+    "follow": {
+      "type": "enum",
+      "values": [
+        "Off",
+        "On"
+      ],
+      "default": "Off",
+      "note": "the kick (36) and snare (38) in the clip are yours; everything else is generated around them"
     }
   }
 }

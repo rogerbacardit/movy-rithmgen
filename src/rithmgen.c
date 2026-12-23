@@ -111,9 +111,24 @@ static int beat_repeat(rg_ev_t *ev, int n, int seed, int bar, double chance, int
     return m;
 }
 
-/* Reproduces engine.generate_bar. Returns number of events (sorted by tick, then pad string). */
+/* Follow: a hit on a busy tick moves to the first free slot of its beat, or drops out if there is none. */
+static uint64_t to_gaps(uint64_t ts, uint64_t busy, const int order[3]) {
+    uint64_t out = ts & ~busy; int t, o;
+    for (t = 0; t < BAR_TICKS; t++) if ((ts & busy) >> t & 1)
+        for (o = 0; o < 3; o++) {
+            uint64_t c = 1ULL << (t / 12 * 12 + order[o]);
+            if (!((busy | out) & c)) { out |= c; break; }
+        }
+    return out;
+}
+
+/* fol = { kick mask, snare mask } played by the user (NULL = Follow off): those two are never generated, the rest adapts.
+ * Reproduces engine.generate_bar. Returns number of events (sorted by tick, then pad string). */
 static int rg_generate_bar(int pi, double density, double variation, int layers, double triplet,
-                           int seed, int bar_index, double rep_chance, int rep_rate, int rep_gate, int rep_pos, double rep_decay, rg_ev_t ev_out[]) {
+                           int seed, int bar_index, double rep_chance, int rep_rate, int rep_gate, int rep_pos, double rep_decay,
+                           const uint64_t *fol, rg_ev_t ev_out[]) {
+    const uint64_t fk = fol ? fol[0] : 0, fs = fol ? fol[1] : 0, onbeat = 1ULL | 1ULL << 12 | 1ULL << 24 | 1ULL << 36;
+    const uint64_t clap = (fs & onbeat) ? (fs & onbeat) : fs;     /* claps back the main snare hits, not the ghosts */
     const rg_preset_t *P = &RG_PRESETS[pi];
     uint64_t ticks[17]; int present[17], base_q[17][4]; int pad, g, k, b;
     char key[64];
@@ -145,6 +160,11 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
             s |= fig_mask(fid, b);
         }
         ticks[pad] = s; present[pad] = 1;
+    }
+    if (fol) {
+        present[1] = present[2] = 0;
+        if (present[16]) ticks[16] = fk;
+        if (present[3] && fs) ticks[3] = clap;
     }
     /* Density: real thinning (<0.5) / filling (>0.5). Variation 0 keeps the groove fixed (seed-independent). */
     {
@@ -192,13 +212,13 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         }
     }
     /* invariants (per-preset flags) */
-    if (P->inv_kick) {
+    if (P->inv_kick && !fol) {
         if (present[1]) ticks[1] |= 1ULL;
         else if (present[16]) ticks[16] |= 1ULL;
     }
     if (P->inv_back) {
         if (present[2]) ticks[2] = (ticks[2] & (1ULL << 45)) | (1ULL << 12) | (1ULL << 36);
-        if (present[3]) {
+        if (present[3] && !fs) {
             uint64_t keep = ticks[3] & (1ULL << 45);
             if (base_q[3][1]) keep |= 1ULL << 12;
             if (base_q[3][3]) keep |= 1ULL << 36;
@@ -226,6 +246,17 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         for (i = 0; i < room && i < n; i++) m |= 1ULL << cand[i];
         ticks[1] = m;
     }
+    if (fol) {
+        static const int gp[7] = { 4, 6, 8, 9, 10, 13, 14 }, oh[3] = { 6, 9, 3 }, pc[3] = { 9, 6, 3 }; int i;
+        if (!fk && !fs) {                                /* nothing heard yet: plain eighth-note closed hat */
+            memset(present, 0, sizeof present); present[5] = 1; ticks[5] = 0;
+            for (i = 0; i < BAR_TICKS; i += 6) ticks[5] |= 1ULL << i;
+        }
+        if (present[16]) ticks[16] &= fk;
+        if (present[3] && fs) ticks[3] &= clap;
+        for (i = 0; i < 7; i++) if (present[gp[i]])
+            ticks[gp[i]] = to_gaps(ticks[gp[i]], gp[i] == 6 ? fk : (fk | fs), gp[i] == 6 ? oh : pc);
+    }
     if (present[5] && present[6]) ticks[5] &= ~ticks[6];
     /* events, sorted by (tick, "P<n>" string order) */
     static const int pad_order[16] = { 1, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 9 };
@@ -249,7 +280,7 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
 }
 
 /* ---------- parameters ---------- */
-enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_BPM, NP };
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_FOLLOW, P_BPM, NP };
 typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *const *opts, *const *sopts; } prm_t;
 static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
 static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
@@ -270,10 +301,14 @@ static const prm_t PRM[NP] = {
     { "pos",       "Position",   "POS",  0, 4, 2, O_POS, S_POS },
     { "decay",     "Decay",      "DCY",  0, 100, 20 , 0, 0 },
     { "play",      "Play",       "PLAY", 0, 1, 1, O_ONOFF, S_ONOFF },
+    { "follow",    "Follow",     "FLLW", 0, 1, 0, O_ONOFF, S_ONOFF },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 , 0, 0 },
 };
 
 typedef struct { int note, due; } pend_t;
+#define NHEARD 16
+#define NO_BAR (-1000)
+typedef struct { int bar; uint64_t m[2]; } heard_t;     /* the kick [0] and snare [1] the user played in a transport bar */
 typedef struct {
     int v[NP];
     int seed;
@@ -287,6 +322,7 @@ typedef struct {
     int live_on, live_t0, live_L, live_ns; double live_f; rg_ev_t live_sl[MAX_EV];   /* Live repeat: captured slice (tick = offset in slice) */
     int off_at_bar;                                  /* captured: the clip takes over on the next bar */
     int hit[128];                                    /* notes passing through (clip or pads): frames their pad stays lit */
+    heard_t heard[NHEARD]; uint64_t fol[2];          /* Follow: what was heard, and what this bar adapts to */
     unsigned st_seq; char st[40];
 } inst_t;
 
@@ -296,6 +332,10 @@ static const host_api_v1_t *g_host;
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
 static void update_status(inst_t *I) {
     if (!I->v[P_PLAY]) { snprintf(I->st, sizeof I->st, "%s GEN OFF", RG_PRESETS[I->v[P_STYLE]].shortn); I->st_seq++; return; }
+    if (I->v[P_FOLLOW]) {
+        snprintf(I->st, sizeof I->st, "%s %s L%d #%d", RG_PRESETS[I->v[P_STYLE]].shortn, (I->fol[0] | I->fol[1]) ? "FOLLOW" : "LISTEN", I->v[P_LAYERS], I->seed);
+        I->st_seq++; return;
+    }
     snprintf(I->st, sizeof I->st, "%s %dBPM L%d #%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS], I->seed);
     I->st_seq++;
 }
@@ -327,12 +367,66 @@ static void set_value(inst_t *I, int i, int val) {
         I->v[P_DENS] = S->def_dens; I->v[P_VAR] = S->def_var; I->v[P_TRIP] = S->def_trip; I->v[P_LAYERS] = S->def_layers;
     }
     if (i == P_PLAY) { I->off_at_bar = 0; if (changed) update_status(I); }
+    if (i == P_FOLLOW && changed) update_status(I);
     if (i == P_STYLE || i == P_LAYERS) { I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm; update_status(I); }
 }
+/* ---------- Follow: learn the user's kick and snare from the notes passing through ---------- */
+static heard_t *heard_at(inst_t *I, int bar) {
+    heard_t *h = &I->heard[(bar + NHEARD) % NHEARD];
+    return bar >= -8 && h->bar == bar ? h : NULL;
+}
+static heard_t *heard_open(inst_t *I, int bar) {
+    heard_t *h = heard_at(I, bar);
+    if (!h) { h = &I->heard[(bar + NHEARD) % NHEARD]; h->bar = bar; h->m[0] = h->m[1] = 0; }
+    return h;
+}
+static void hear(inst_t *I, int which, double beat) {
+    static const int grid[7] = { 0, 3, 4, 6, 8, 9, 12 };   /* sixteenths and triplets: a hand-played hit snaps to the nearest */
+    double x = beat * TPB; int b = (int)floor(beat + 1e-9), i, best = 0, t;
+    for (i = 1; i < 7; i++) if (fabs(x - b * TPB - grid[i]) < fabs(x - b * TPB - grid[best])) best = i;
+    t = b * TPB + grid[best];
+    heard_open(I, t / BAR_TICKS)->m[which] |= 1ULL << (t % BAR_TICKS);
+}
+/* Length of the user's phrase (1, 2 or 4 bars) seen from `bar`: the one that explains the last 4 bars best, shortest on a tie. */
+static int follow_period(inst_t *I, int bar) {
+    static const int P[3] = { 1, 2, 4 }; int i, k, best = 0, bm = 99;
+    for (i = 0; i < 3; i++) {
+        int miss = 0;
+        if (!heard_at(I, bar - P[i])) continue;
+        for (k = 1; k <= 4; k++) {
+            heard_t *a = heard_at(I, bar - k), *b = heard_at(I, bar - k - P[i]);
+            if (a && b && (a->m[0] != b->m[0] || a->m[1] != b->m[1])) miss++;
+        }
+        if (miss < bm) { bm = miss; best = P[i]; }
+    }
+    return best;
+}
+static void follow_predict(inst_t *I, int bar, uint64_t m[2]) {
+    int p = follow_period(I, bar); heard_t *h = p ? heard_at(I, bar - p) : NULL;
+    m[0] = h ? h->m[0] : 0; m[1] = h ? h->m[1] : 0;
+}
+/* Transport stopped during `bar`: lay the phrase out before bar 0, so the next Play starts already adapted. */
+static void follow_rewind(inst_t *I, int bar) {
+    heard_t nw[8]; int p = bar > 0 ? follow_period(I, bar) : 0, j, c;
+    if (p) for (j = -8; j < 0; j++) {
+        heard_t *h;
+        c = bar - p; while ((c - j) % p) c++;
+        h = heard_at(I, c); nw[j + 8].bar = j; nw[j + 8].m[0] = h ? h->m[0] : 0; nw[j + 8].m[1] = h ? h->m[1] : 0;
+    }
+    for (j = 0; j < NHEARD; j++) if (p || I->heard[j].bar >= 0) I->heard[j].bar = NO_BAR;
+    if (p) for (j = 0; j < 8; j++) I->heard[(nw[j].bar + NHEARD) % NHEARD] = nw[j];
+}
 static void latch_bar(inst_t *I, int bar) {
+    int had = (I->fol[0] | I->fol[1]) != 0;
+    heard_t *now = heard_at(I, bar - 1), *old = bar >= 1 && bar <= 8 ? heard_at(I, bar - 9) : NULL; int j;
+    if (now && old && (now->m[0] != old->m[0] || now->m[1] != old->m[1]))   /* not the phrase remembered from the last Play: forget it */
+        for (j = 0; j < NHEARD; j++) if (I->heard[j].bar < 0) I->heard[j].bar = NO_BAR;
+    follow_predict(I, bar, I->fol); heard_open(I, bar);
+    if (I->v[P_FOLLOW] && had != ((I->fol[0] | I->fol[1]) != 0)) update_status(I);
     I->l_pi = I->v[P_STYLE]; I->l_dens = I->v[P_DENS]; I->l_var = I->v[P_VAR]; I->l_trip = I->v[P_TRIP]; I->l_layers = I->v[P_LAYERS];
     I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar,
-                             I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->ev);
+                             I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0,
+                             I->v[P_FOLLOW] ? I->fol : NULL, I->ev);
     I->cur_bar = bar;
 }
 static void fire(inst_t *I, int tick, int pad, int vel) {
@@ -402,6 +496,7 @@ static void *rg_create(const char *dir, const char *cfg) {
     for (i = 0; i < NP; i++) I->v[i] = PRM[i].def;
     I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm;
     I->seed = 1; I->cur_bar = -1; I->last_tick = -2;
+    for (i = 0; i < NHEARD; i++) I->heard[i].bar = NO_BAR;
     update_status(I);
     return I;
 }
@@ -411,7 +506,13 @@ static void rg_destroy(void *p) { free(p); }
 static int rg_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int lens[], int max) {
     inst_t *I = (inst_t *)p;
     if (len < 1 || len > 3 || max < 1) return 0;
-    if (I && len == 3 && (m[0] & 0xF0) == 0x90 && m[2] && m[1] < 128) I->hit[m[1]] = HIT_FRAMES;
+    if (I && len == 3 && (m[0] & 0xF0) == 0x90 && m[2] && m[1] < 128) {
+        I->hit[m[1]] = HIT_FRAMES;
+        if (m[1] == RG_PAD_NOTE[1] || m[1] == RG_PAD_NOTE[2]) {
+            double b = (g_host && g_host->get_beat_position) ? g_host->get_beat_position() : (I->last_tick >= 0 ? I->free_beat : -1.0);
+            if (b >= 0.0) hear(I, m[1] == RG_PAD_NOTE[2], b);
+        }
+    }
     memset(out[0], 0, 3); memcpy(out[0], m, (size_t)len); lens[0] = len;
     return 1;
 }
@@ -437,6 +538,7 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
         beat = I->free_beat;
     } else I->free_beat = 0;
     if (beat < 0.0) {                                   /* transport stopped */
+        if (I->last_tick != -2) follow_rewind(I, I->cur_bar);
         flush_pending(I); I->last_tick = -2; I->cur_bar = -1; I->live_on = 0; I->hist_n = 0;
         if (I->off_at_bar) set_value(I, P_PLAY, 0);
     } else {
@@ -462,9 +564,9 @@ static void rg_set(void *p, const char *k, const char *v) {
     }
     if (!strcmp(k, "state")) {                          /* exact restore: style first (it resets the feel), then every value, then the seed */
         const char *f;
-        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY };
+        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_FOLLOW };
         int o;
-        for (o = 0; o < 12; o++) {
+        for (o = 0; o < 13; o++) {
             char q[32]; snprintf(q, sizeof q, "\"%s\":", PRM[ORDER[o]].key);
             if ((f = strstr(v, q))) set_value(I, ORDER[o], atoi(f + strlen(q)));
         }
@@ -487,10 +589,20 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         char id[40]; int seed, bar, layers, pi = -1, n, j; double d, v, t; rg_ev_t ev[MAX_EV]; int pos = 0;
         double rc = 0.0, rd = 0.2; int rr = 1, rg = 1, rp = 2, ns;
         ns = sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf:%lf:%d:%d:%d:%lf", id, &seed, &bar, &layers, &d, &v, &t, &rc, &rr, &rg, &rp, &rd);
+        if (!strncmp(k + 10, "F:", 2)) {                /* F:style:seed:bar:layers:density:variation:kick hex:snare hex */
+            unsigned long long mk, ms; uint64_t fm[2];
+            if (sscanf(k + 12, "%39[^:]:%d:%d:%d:%lf:%lf:%llx:%llx", id, &seed, &bar, &layers, &d, &v, &mk, &ms) != 8) return -1;
+            for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
+            if (pi < 0) return -1;
+            fm[0] = mk; fm[1] = ms;
+            n = rg_generate_bar(pi, d, v, layers, 0.0, seed, bar, 0.0, 1, 1, 2, 0.2, fm, ev);
+            goto dump;
+        }
         if (ns != 7 && ns != 12) return -1;
         for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
         if (pi < 0) return -1;
-        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, rc, rr, rg, rp, rd, ev);
+        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, rc, rr, rg, rp, rd, NULL, ev);
+    dump:
         buf[0] = 0;
         for (j = 0; j < n; j++) {
             int w = snprintf(buf + pos, (size_t)(len - pos), "%s%d:%d:%d", j ? " " : "", ev[j].tick, ev[j].pad, ev[j].vel);
@@ -500,8 +612,8 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         return pos;
     }
     if (!strcmp(k, "state"))
-        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"play\":%d,\"seed\":%d}",
-            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->v[P_PLAY], I->seed);
+        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"play\":%d,\"follow\":%d,\"seed\":%d}",
+            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->v[P_PLAY], I->v[P_FOLLOW], I->seed);
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
         if (PRM[i].opts) RET("%s", PRM[i].opts[I->v[i] - PRM[i].lo]);
@@ -519,12 +631,14 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         static const int PRIO[16] = { 1, 16, 2, 3, 5, 6, 7, 15, 4, 8, 9, 10, 11, 12, 13, 14 };
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
-            { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
-                                    I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, pv); e = pv; }
+            { uint64_t fm[2]; follow_predict(I, 0, fm);
+              n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
+                                    I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->v[P_FOLLOW] ? fm : NULL, pv); e = pv; }
         if (!I->v[P_PLAY]) {                               /* generator off: the clip plays. Its steps are Movy's to paint; pads light as they sound */
             if (!strcmp(k, "step_leds")) { if (len > 0) buf[0] = 0; return 0; }
             n = 0;
         }
+        if (I->v[P_FOLLOW] && !strcmp(k, "step_leds")) { buf[0] = 0; return 0; }   /* the steps are where the user writes kick and snare */
         memset(stepmask, 0, sizeof stepmask);
         for (j = 0; j < n; j++) {                           /* tick -> step: 0,3,6,9 binary slots; triplet 4 -> step 1, 8 -> step 3 */
             int st = (e[j].tick % TPB + 1) / 3;
@@ -544,7 +658,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
                 int v = pad_note_sw(I, p) - 36;
                 if (v >= 0 && v < 32) col[v] = (padmask >> p & 1u) ? COL[p] : DIM[p];
             }
-            if (!I->v[P_PLAY]) for (v = 0; v < 32; v++) if (I->hit[36 + v] > 0) {
+            if (!I->v[P_PLAY] || I->v[P_FOLLOW]) for (v = 0; v < 32; v++) if (I->hit[36 + v] > 0) {
                 int c = 120;                                 /* a sound outside the kit: white */
                 for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v || (p != 1 && p != 16 && RG_PAD_NOTE[p] + 16 == 36 + v)) { c = COL[p]; if (pad_note_sw(I, p) == 36 + v) break; }
                 col[v] = c;

@@ -89,9 +89,26 @@ def _strength(t):
     return 0
 
 
+FOLLOW_GAP_PADS = ("P4", "P6", "P8", "P9", "P10", "P13", "P14")
+
+
+def _to_gaps(ts, busy, order):
+    """A hit on a busy tick moves to the first free slot of its beat, or drops out if there is none."""
+    out = ts - busy
+    for t in sorted(ts & busy):
+        for o in order:
+            c = t // 12 * 12 + o
+            if c not in busy and c not in out:
+                out.add(c)
+                break
+    return out
+
+
 def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                  triplet_mix=0.0, seed=1, bar_index=0, swap=False,
-                 repeat=0.0, rate=1, gate=1, pos=2, decay=0.2):
+                 repeat=0.0, rate=1, gate=1, pos=2, decay=0.2, follow=None):
+    """follow = (kick ticks, snare ticks) played by the user: those two are never generated and the rest adapts to them.
+    Both empty = nothing heard yet: only a plain eighth-note closed hat."""
     active = [p for grp in preset["layer_order"] for p in grp][:max(1, layers)]   # layers = number of instruments (1..16), in the style's priority order
     rules = preset["rules"]
     base_figs = {}
@@ -119,6 +136,16 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                 fid = "triplet" if rng.random() < 0.5 else "triplet_skip"
             s.update(_fig_ticks(figures, fid, b))
         ticks[pad] = s
+
+    if follow is not None:
+        fk, fs = set(follow[0]), set(follow[1])
+        ticks.pop("P1", None)
+        ticks.pop("P2", None)
+        if "P16" in ticks:
+            ticks["P16"] = set(fk)
+        clap = {t for t in fs if t % 12 == 0} or fs      # claps back the main snare hits, not the ghosts
+        if "P3" in ticks and fs:
+            ticks["P3"] = set(clap)
 
     # Density: real thinning (<0.5) / filling (>0.5). Variation 0 keeps the groove fixed (seed-independent).
     ks = f"{seed}:{bar_index}" if variation > 0 else "0:0"
@@ -169,7 +196,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
     # Invariants (per-preset flags)
     inv = dict(DEFAULT_INVARIANTS)
     inv.update(preset.get("invariants", {}))
-    if inv["kick_downbeat"]:
+    if inv["kick_downbeat"] and follow is None:
         if "P1" in ticks:
             ticks["P1"].add(0)
         elif "P16" in ticks:
@@ -177,7 +204,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
     if inv["backbeat"]:
         if "P2" in ticks:
             ticks["P2"] = {t for t in ticks["P2"] if t in (12, 36, 45)} | {12, 36}
-        if "P3" in ticks:
+        if "P3" in ticks and not (follow is not None and follow[1]):
             keep = {t for t in ticks["P3"] if t == 45}
             if base_figs.get(("P3", 1)) == "quarter":
                 keep.add(12)
@@ -195,6 +222,17 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
         rest = sorted((t for t in ticks["P1"] if not (keep0 and t == 0)),
                       key=lambda t: (-_strength(t), t))
         ticks["P1"] = ({0} if keep0 else set()) | set(rest[:mk - (1 if keep0 else 0)])
+    if follow is not None:
+        if not fk and not fs:
+            ticks = {"P5": set(range(0, BAR_TICKS, 6))}
+        if "P16" in ticks:
+            ticks["P16"] &= fk
+        if "P3" in ticks and fs:
+            ticks["P3"] &= clap
+        for pad in FOLLOW_GAP_PADS:                      # these look for the gaps the user leaves
+            if pad in ticks:
+                ticks[pad] = _to_gaps(ticks[pad], fk if pad == "P6" else fk | fs,
+                                      (6, 9, 3) if pad == "P6" else (9, 6, 3))
     if "P5" in ticks and "P6" in ticks:
         ticks["P5"] -= ticks["P6"]
 

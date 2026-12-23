@@ -6,7 +6,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 
 ## Controls
 
-**Page 1 (8 knobs):** Density, Variation, Style, Layers, Repeat, Rate, Gate, Position. **Page 2:** Regen, Swap, Decay, Triplet mix, Play.
+**Page 1 (8 knobs):** Density, Variation, Style, Layers, Repeat, Rate, Gate, Position. **Page 2:** Regen, Swap, Decay, Triplet mix, Play, Follow.
 
 | Control | Function |
 |---|---|
@@ -22,6 +22,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
 | Swap | Off/On: same pattern on the second pad bank (everything except kick and sub moves 16 notes up) |
 | Play | generator On/Off. Capturing the beat in Movy turns it Off, so the clip does not double it; turn it On to generate again. While Off, pads light as their sound plays and the step buttons show the clip |
+| Follow | On: **you write the kick (36) and snare (38)**, in the clip steps or on the pads, and RithmGen generates everything else around them. See below |
 | Triplet mix | tresillos on the motion pads (hats, shaker, tambourine) |
 | Pad + step LEDs | Pattern view, one distinct colour per instrument. Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
 
@@ -41,6 +42,18 @@ Eight styles on the Style knob. Each brings its own Density, Variation, Triplet 
 | Experimental | 100 | odd syncopation, active toms and cowbell |
 
 Suggested BPM is only displayed; Move's tempo is never changed. Presets are plain JSON in [data/presets/](data/presets/). Jazz, Bossa and Experimental turn off the backbeat/kick-on-one rules through per-preset `invariants` flags.
+
+## Follow: your kick and snare, RithmGen does the rest
+
+1. Put a kick and a snare in the clip.
+2. Turn **Follow** On (page 2) and press Play.
+3. The first bar only listens (your groove plus a plain hat). From bar 2 the kit adapts to it.
+
+- Your kick and snare are never added to, removed or moved, even at full Density.
+- The sub 808 plays on your kicks, claps back your main snare hits, the open hat avoids the kick, and toms and percussion move to the gaps.
+- Phrases of 1, 2 or 4 bars are recognised. Edits are followed on the next bar in a 1-bar clip. Pressing Play again starts already adapted.
+- With no snare, claps keep the style's own backbeat. Bars with neither kick nor snare get only the hat.
+- Style, Density, Variation, Layers and Repeat act on the generated part. The 16 steps show your clip.
 
 ## Swap (page 2)
 

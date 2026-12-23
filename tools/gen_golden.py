@@ -34,6 +34,20 @@ def main():
                                 body = " ".join("%d:%s:%d" % (e["tick"], e["pad"][1:], e["velocity"]) for e in ev)
                                 lines.append("%s %d %d %d %s %s %s %s %d %d %d %s | %s" % (
                                     pid, seed, bar, 16, 0.5, 0.5, 0.0, 1.0, rate, gate, pos, decay, body))
+    grooves = (((), ()), ((0, 24), (12, 36)), ((0, 6, 30), (12, 36, 45)), ((0, 12, 24, 36), ()), ((), (24,)),
+               ((0, 9, 18, 27, 42), (12, 36)), ((0, 4, 8, 24), (15, 33)), (tuple(range(0, 48, 3)), (12, 36)))
+    for pid in presets:                      # Follow: the user's kick and snare
+        for seed in (1, 2, 3):
+            for bar in (0, 3):
+                for layers in (2, 6, 16):
+                    for d in (0.0, 0.5, 1.0):
+                        for v in (0.0, 0.6):
+                            for k, s in grooves:
+                                ev = engine.generate_bar(presets[pid], fig, density=d, variation=v, layers=layers,
+                                                         seed=seed, bar_index=bar, follow=(k, s))
+                                body = " ".join("%d:%s:%d" % (e["tick"], e["pad"][1:], e["velocity"]) for e in ev)
+                                lines.append("F %s %d %d %d %s %s %x %x | %s" % (
+                                    pid, seed, bar, layers, d, v, sum(1 << t for t in k), sum(1 << t for t in s), body))
     with open(os.path.join(ROOT, "test", "golden.txt"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 
