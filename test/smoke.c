@@ -244,6 +244,19 @@ int main(int argc, char **argv) {
         CHECK(g_nrep == k, "plain Schwung is told nothing");
         host_ref->midi_inject_to_move = NULL;
         sp("captured", "now"); CHECK(!strcmp(gp("play"), "Off"), "captured now");
+        {   /* generator off: steps are handed back to Movy, a pad lights only while its note sounds */
+            char dark[80], lit[80]; const uint8_t kick[3] = { 0x90, 36, 100 }, snare[3] = { 0x90, 38, 100 };
+            for (k = 0; k < 60; k++) A->tick(S, 128, 44100, o, l, 16);
+            CHECK(gp("step_leds")[0] == 0, "steps handed back");
+            snprintf(dark, sizeof dark, "%s", gp("pad_leds")); CHECK(strlen(dark) == 64, "pads still painted");
+            A->process_midi(S, kick, 3, o, l, 16);
+            snprintf(lit, sizeof lit, "%s", gp("pad_leds"));
+            CHECK(!strncmp(lit, "7F", 2) && strcmp(lit + 2, dark + 2) == 0, "only the kick lights, in red (%.4s)", lit);
+            A->process_midi(S, snare, 3, o, l, 16);
+            CHECK(!strncmp(gp("pad_leds") + 4, "7D", 2), "the snare lights in blue");
+            for (k = 0; k < 40; k++) A->tick(S, 128, 44100, o, l, 16);
+            CHECK(!strcmp(gp("pad_leds"), dark), "and goes out again");
+        }
         sp("play", "On");
         g_beat = -1.0; nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0;
     }

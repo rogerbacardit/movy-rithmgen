@@ -286,6 +286,7 @@ typedef struct {
     rg_ev_t hist[128]; int hist_n;                   /* recently played events (absolute ticks), for Live repeat */
     int live_on, live_t0, live_L, live_ns; double live_f; rg_ev_t live_sl[MAX_EV];   /* Live repeat: captured slice (tick = offset in slice) */
     int off_at_bar;                                  /* captured: the clip takes over on the next bar */
+    int hit[128];                                    /* notes passing through (clip or pads): frames their pad stays lit */
     unsigned st_seq; char st[40];
 } inst_t;
 
@@ -406,9 +407,11 @@ static void *rg_create(const char *dir, const char *cfg) {
 }
 static void rg_destroy(void *p) { free(p); }
 
+#define HIT_FRAMES 4000                                 /* ~90 ms: long enough for the LED poll to see it, short enough for 16ths to blink */
 static int rg_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int lens[], int max) {
-    (void)p;
+    inst_t *I = (inst_t *)p;
     if (len < 1 || len > 3 || max < 1) return 0;
+    if (I && len == 3 && (m[0] & 0xF0) == 0x90 && m[2] && m[1] < 128) I->hit[m[1]] = HIT_FRAMES;
     memset(out[0], 0, 3); memcpy(out[0], m, (size_t)len); lens[0] = len;
     return 1;
 }
@@ -425,6 +428,7 @@ static void report(const uint8_t m[3]) {
 static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], int max) {
     inst_t *I = (inst_t *)p; double beat = -1.0;
     if (!I) return 0;
+    { int h; for (h = 0; h < 128; h++) if (I->hit[h] > 0) I->hit[h] -= frames; }
     if (g_host && g_host->get_beat_position) beat = g_host->get_beat_position();
     else if (g_host && g_host->get_clock_status && g_host->get_clock_status() == MOVE_CLOCK_STATUS_RUNNING) {
         double bpm = 120.0;
@@ -517,6 +521,10 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
             { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
                                     I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, pv); e = pv; }
+        if (!I->v[P_PLAY]) {                               /* generator off: the clip plays. Its steps are Movy's to paint; pads light as they sound */
+            if (!strcmp(k, "step_leds")) { if (len > 0) buf[0] = 0; return 0; }
+            n = 0;
+        }
         memset(stepmask, 0, sizeof stepmask);
         for (j = 0; j < n; j++) {                           /* tick -> step: 0,3,6,9 binary slots; triplet 4 -> step 1, 8 -> step 3 */
             int st = (e[j].tick % TPB + 1) / 3;
@@ -535,6 +543,11 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             for (p = 1; p <= 16; p++) {                      /* active pass: where the sound really is (Swap), bright if it plays this bar */
                 int v = pad_note_sw(I, p) - 36;
                 if (v >= 0 && v < 32) col[v] = (padmask >> p & 1u) ? COL[p] : DIM[p];
+            }
+            if (!I->v[P_PLAY]) for (v = 0; v < 32; v++) if (I->hit[36 + v] > 0) {
+                int c = 120;                                 /* a sound outside the kit: white */
+                for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v || (p != 1 && p != 16 && RG_PAD_NOTE[p] + 16 == 36 + v)) { c = COL[p]; if (pad_note_sw(I, p) == 36 + v) break; }
+                col[v] = c;
             }
             for (v = 0; v < 32; v++) snprintf(buf + v * 2, 3, "%02X", col[v]);
             return 64;

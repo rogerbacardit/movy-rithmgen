@@ -21,7 +21,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Decay | each repeat is this percent softer than the previous one |
 | Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
 | Swap | Off/On: same pattern on the second pad bank (everything except kick and sub moves 16 notes up) |
-| Play | generator On/Off. Capturing the beat in Movy turns it Off, so the clip does not double it; turn it On to generate again |
+| Play | generator On/Off. Capturing the beat in Movy turns it Off, so the clip does not double it; turn it On to generate again. While Off, pads light as their sound plays and the step buttons show the clip |
 | Triplet mix | tresillos on the motion pads (hats, shaker, tambourine) |
 | Pad + step LEDs | Pattern view, one distinct colour per instrument. Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
 
