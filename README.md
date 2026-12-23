@@ -10,7 +10,7 @@ One page, 8 knobs: Density, Variation, Triplet mix, Style, Layers, Regen, Swap, 
 
 | Control | Function |
 |---|---|
-| Density | real thinning below 50 and filling above 50 (about 23 to 56 hits per bar in French Touch) |
+| Density | real thinning below 50 and filling above 50 (about 16 to 68 hits per bar in French Touch) |
 | Variation | 0 = the fixed base groove; higher = other figures appear and every 4th bar gets a tom fill |
 | Triplet mix | binary to ternary on the motion pads |
 | Style | 8 styles, each with its own defaults |

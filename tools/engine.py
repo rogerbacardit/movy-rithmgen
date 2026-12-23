@@ -121,17 +121,17 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
         ts = ticks[pad]
         rng = Rng(f"{ks}:{pad}:dens")
         if density < 0.5:
-            p = (0.5 - density) * 2 * 0.7
+            p = (0.5 - density) * 2 * 0.97
             keep = set()
             for t in sorted(ts):
                 prot = ((pad in ("P1", "P16") and t % 12 == 0) or
                         (pad in ("P2", "P3") and t in (12, 36)))
                 r = rng.random()
-                if prot or r >= p * (1.0, 0.8, 0.5, 0.2)[_strength(t)]:
+                if prot or r >= p * (1.0, 0.9, 0.7, 0.35)[_strength(t)]:
                     keep.add(t)
             ticks[pad] = keep
         elif density > 0.5:
-            q = (density - 0.5) * 2 * 0.6
+            q = (density - 0.5) * 2 * 1.0
             role = figures["pads"][pad]["role"]
             add = set(ts)
             for t in range(BAR_TICKS):
@@ -139,13 +139,13 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
                     continue
                 pr = 0.0
                 if role == "motion" and t % 3 == 0:
-                    pr = q * (0.6 if t % 6 == 0 else 1.0)
+                    pr = q * (0.8 if t % 6 == 0 else 1.0)
                 elif pad in ("P1", "P16") and t % 12 == 6:
-                    pr = q * 0.35
-                elif pad == "P2" and t == 45:
                     pr = q * 0.5
+                elif pad == "P2" and t in (39, 42, 45):
+                    pr = q * 0.4
                 elif pad in ("P8", "P9", "P10") and t >= 36 and t % 3 == 0 and t != 36:
-                    pr = q * 0.25
+                    pr = q * 0.4
                 if pr > 0.0 and rng.random() < pr:
                     add.add(t)
             ticks[pad] = add

@@ -108,8 +108,8 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
             rg_rng_t rng; int t; uint64_t ts = ticks[pd2];
             snprintf(key, sizeof key, "%s:P%d:dens", ks, pd2); rng_init(&rng, key);
             if (density < 0.5) {
-                static const double fac[4] = { 1.0, 0.8, 0.5, 0.2 };
-                double pr = (0.5 - density) * 2 * 0.7; uint64_t keep = 0;
+                static const double fac[4] = { 1.0, 0.9, 0.7, 0.35 };
+                double pr = (0.5 - density) * 2 * 0.97; uint64_t keep = 0;
                 for (t = 0; t < BAR_TICKS; t++) {
                     if (!(ts >> t & 1)) continue;
                     int prot = ((pd2 == 1 || pd2 == 16) && t % 12 == 0) || ((pd2 == 2 || pd2 == 3) && (t == 12 || t == 36));
@@ -118,14 +118,14 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
                 }
                 ticks[pd2] = keep;
             } else if (density > 0.5) {
-                double q = (density - 0.5) * 2 * 0.6; uint64_t add = ts;
+                double q = (density - 0.5) * 2 * 1.0; uint64_t add = ts;
                 for (t = 0; t < BAR_TICKS; t++) {
                     double pr = 0.0;
                     if (ts >> t & 1) continue;
-                    if (RG_PAD_MOTION[pd2] && t % 3 == 0) pr = q * (t % 6 == 0 ? 0.6 : 1.0);
-                    else if ((pd2 == 1 || pd2 == 16) && t % 12 == 6) pr = q * 0.35;
-                    else if (pd2 == 2 && t == 45) pr = q * 0.5;
-                    else if ((pd2 == 8 || pd2 == 9 || pd2 == 10) && t >= 36 && t % 3 == 0 && t != 36) pr = q * 0.25;
+                    if (RG_PAD_MOTION[pd2] && t % 3 == 0) pr = q * (t % 6 == 0 ? 0.8 : 1.0);
+                    else if ((pd2 == 1 || pd2 == 16) && t % 12 == 6) pr = q * 0.5;
+                    else if (pd2 == 2 && (t == 39 || t == 42 || t == 45)) pr = q * 0.4;
+                    else if ((pd2 == 8 || pd2 == 9 || pd2 == 10) && t >= 36 && t % 3 == 0 && t != 36) pr = q * 0.4;
                     if (pr > 0.0 && rng_random(&rng) < pr) add |= 1ULL << t;
                 }
                 ticks[pd2] = add;
