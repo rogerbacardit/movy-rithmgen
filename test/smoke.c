@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
     A = init(&host); S = A->create_instance(".", NULL); CHECK(S != NULL, "create");
 
     /* (a) golden */
-    f = fopen("test/golden.txt", "r"); if (!f) { printf("no test/golden.txt\n"); return 1; }
+    f = fopen(argc > 2 ? argv[2] : "test/golden.txt", "r"); if (!f) { printf("no test/golden.txt\n"); return 1; }
     while (fgets(line, sizeof line, f)) {
         char pre[40], d[16], v[16], t[16], rc[16], rr[16], rg[16], rp[16], rd[16], key[256], *bar_, *exp, *bp; int seed, bar, layers, k, ns;
         size_t ln = strlen(line); while (ln && (line[ln - 1] == '\n' || line[ln - 1] == '\r')) line[--ln] = 0;

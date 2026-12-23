@@ -1,0 +1,119 @@
+{
+ "id": "amapiano",
+ "name": "Amapiano",
+ "short": "PIAN",
+ "suggested_bpm": 112,
+ "kit": "any",
+ "swing_default": 0.0,
+ "defaults": {
+  "density": 50,
+  "variation": 25,
+  "triplet": 0,
+  "layers": 8
+ },
+ "invariants": {
+  "kick_downbeat": true,
+  "backbeat": false,
+  "accent_early": true,
+  "max_kick": 6
+ },
+ "layer_order": [
+  [
+   "P1"
+  ],
+  [
+   "P8"
+  ],
+  [
+   "P5"
+  ],
+  [
+   "P7"
+  ],
+  [
+   "P4"
+  ],
+  [
+   "P16"
+  ],
+  [
+   "P3"
+  ],
+  [
+   "P10",
+   "P2",
+   "P6",
+   "P9",
+   "P11",
+   "P12",
+   "P13",
+   "P14",
+   "P15"
+  ]
+ ],
+ "accent_velocity": {
+  "beat_downbeat": 90,
+  "normal": 70,
+  "ghost": 42
+ },
+ "pad_velocity": {
+  "P1": {
+   "beat": 100,
+   "off": 78,
+   "sixteenth": 72
+  },
+  "P8": {
+   "beat": 92,
+   "off": 104,
+   "sixteenth": 100
+  },
+  "P5": {
+   "beat": 50,
+   "off": 70,
+   "sixteenth": 44
+  },
+  "P7": {
+   "beat": 54,
+   "off": 60,
+   "sixteenth": 40
+  },
+  "P4": {
+   "beat": 82,
+   "off": 80,
+   "sixteenth": 80
+  },
+  "P16": {
+   "beat": 98,
+   "off": 108,
+   "sixteenth": 102
+  },
+  "P3": {
+   "beat": 76,
+   "off": 60,
+   "sixteenth": 54
+  },
+  "P10": {
+   "beat": 70,
+   "off": 74,
+   "sixteenth": 68
+  }
+ },
+ "rules": {
+  "P1": {"T1": {"quarter": 13}, "T2": {"quarter": 13}, "T3": {"quarter": 13}, "T4": {"quarter": 10, "rest": 3}},
+  "P2": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P3": {"T1": {"rest": 13}, "T2": {"rest": 10, "quarter": 3}, "T3": {"rest": 13}, "T4": {"quarter": 13}},
+  "P4": {"T1": {"last_semi": 10, "offbeat": 3}, "T2": {"rest": 10, "last_semi": 3}, "T3": {"second_semi": 10, "offbeat": 3}, "T4": {"quarter": 13}},
+  "P5": {"T1": {"offbeat": 10, "eighth_2semi": 3}, "T2": {"offbeat": 10, "eighth_2semi": 3}, "T3": {"offbeat": 10, "eighth_2semi": 3}, "T4": {"offbeat": 10, "eighth_2semi": 3}},
+  "P6": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P7": {"T1": {"four_sixteen": 10}, "T2": {"four_sixteen": 10}, "T3": {"four_sixteen": 10}, "T4": {"four_sixteen": 10}},
+  "P8": {"T1": {"last_semi": 13}, "T2": {"offbeat": 13}, "T3": {"last_semi": 10, "off_semis": 3}, "T4": {"last_2semi": 10, "offbeat": 3}},
+  "P9": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P10": {"T1": {"rest": 13}, "T2": {"rest": 10, "second_semi": 3}, "T3": {"rest": 13}, "T4": {"rest": 10, "off_semis": 3}},
+  "P11": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P12": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P15": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P16": {"T1": {"last_semi": 10, "rest": 3}, "T2": {"offbeat": 13}, "T3": {"rest": 10, "last_semi": 3}, "T4": {"offbeat": 13}}
+ }
+}

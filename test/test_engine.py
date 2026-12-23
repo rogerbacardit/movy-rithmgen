@@ -8,7 +8,9 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import engine  # noqa: E402
 
 FIG, PRESETS = engine.load_data(ROOT)
-GRID = [(p, l, d, v, tm) for p in PRESETS for l in (1, 2, 3, 4)
+# RG_STYLES=a,b limits the big parameter grid to those styles, so tools/check.sh can split it over several processes
+GRID_STYLES = [p for p in os.environ.get("RG_STYLES", "").split(",") if p] or list(PRESETS)
+GRID = [(p, l, d, v, tm) for p in GRID_STYLES for l in (1, 2, 3, 4)
         for d in (0.0, 0.5, 1.0) for v in (0.0, 0.5, 1.0) for tm in (0.0, 0.5)]
 
 
@@ -48,7 +50,11 @@ class TestData(unittest.TestCase):
     def test_new_schema_keys(self):
         self.assertEqual(set(PRESETS), {
             "french_touch", "industrial", "pop_rock_alt", "minimal",
-            "full_bigbeat", "jazz_fusion", "bossa_nova", "experimental"})
+            "full_bigbeat", "jazz_fusion", "bossa_nova", "experimental",
+            "reggaeton", "dembow", "dancehall", "one_drop", "dub_steppers", "nyabinghi",
+            "cumbia", "son_clave", "bachata", "afrobeats", "amapiano", "organic_house",
+            "lofi", "trip_hop", "downtempo", "ambient_pulse", "ambient_drift", "ambient_tribal",
+            "phasing", "dub_techno", "microhouse", "uk_garage", "half_time", "motorik"})
         for pid, p in PRESETS.items():
             d, inv = p["defaults"], p["invariants"]
             self.assertEqual(set(d), {"density", "variation", "triplet", "layers"}, pid)
@@ -150,6 +156,20 @@ class TestEngine(unittest.TestCase):
             self.assertFalse(pad_ticks(ev, "P2") | pad_ticks(ev, "P3"))
         n = lambda pid: sum(len(gen(pid, 16, .5, .5, 0.0, s)) for s in range(30))
         self.assertGreater(n("full_bigbeat"), 2 * n("minimal"))
+
+    def test_signature_grooves(self):
+        # variation 0 = the written groove, exactly
+        want = {"reggaeton": {"P1": {0, 12, 24, 36}, "P2": {9, 18, 33, 42}},
+                "one_drop": {"P1": {24}, "P4": {24}},
+                "son_clave": {"P4": {0, 9, 18, 30, 36}, "P1": {9, 18, 33, 42}},
+                "lofi": {"P1": {0, 20, 24}, "P2": {12, 36}, "P5": {0, 8, 12, 20, 24, 32, 36, 44}},
+                "uk_garage": {"P1": {0, 30}, "P2": {12, 36}},
+                "phasing": {"P4": set(range(0, 48, 9)), "P9": {0, 15, 30, 45}},
+                "ambient_drift": {"P12": {0, 42}, "P5": {18, 33}}}
+        for pid, pads in want.items():
+            ev = gen(pid, PRESETS[pid]["defaults"]["layers"], .5, 0.0, 0.0, 1)
+            for pad, t in pads.items():
+                self.assertEqual(pad_ticks(ev, pad), t, (pid, pad))
 
     def test_beat_repeat(self):
         # chance 0 never changes anything

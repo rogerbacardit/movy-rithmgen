@@ -1,0 +1,114 @@
+{
+ "id": "motorik",
+ "name": "Motorik / Krautrock",
+ "short": "MOTR",
+ "suggested_bpm": 145,
+ "kit": "any",
+ "swing_default": 0.0,
+ "defaults": {
+  "density": 50,
+  "variation": 15,
+  "triplet": 0,
+  "layers": 7
+ },
+ "invariants": {
+  "kick_downbeat": true,
+  "backbeat": true,
+  "accent_early": true,
+  "max_kick": 6
+ },
+ "layer_order": [
+  [
+   "P1"
+  ],
+  [
+   "P2"
+  ],
+  [
+   "P5"
+  ],
+  [
+   "P12"
+  ],
+  [
+   "P6"
+  ],
+  [
+   "P15"
+  ],
+  [
+   "P11"
+  ],
+  [
+   "P3",
+   "P4",
+   "P7",
+   "P8",
+   "P9",
+   "P10",
+   "P13",
+   "P14",
+   "P16"
+  ]
+ ],
+ "accent_velocity": {
+  "beat_downbeat": 90,
+  "normal": 70,
+  "ghost": 42
+ },
+ "pad_velocity": {
+  "P1": {
+   "beat": 112,
+   "off": 96,
+   "sixteenth": 84
+  },
+  "P2": {
+   "beat": 106,
+   "off": 72,
+   "sixteenth": 50
+  },
+  "P5": {
+   "beat": 78,
+   "off": 62,
+   "sixteenth": 44
+  },
+  "P12": {
+   "beat": 66,
+   "off": 52,
+   "sixteenth": 40
+  },
+  "P6": {
+   "beat": 76,
+   "off": 84,
+   "sixteenth": 64
+  },
+  "P15": {
+   "beat": 62,
+   "off": 56,
+   "sixteenth": 44
+  },
+  "P11": {
+   "beat": 98,
+   "off": 88,
+   "sixteenth": 78
+  }
+ },
+ "rules": {
+  "P1": {"T1": {"two_eighths": 13}, "T2": {"offbeat": 13}, "T3": {"two_eighths": 13}, "T4": {"offbeat": 10, "rest": 3}},
+  "P2": {"T1": {"rest": 10}, "T2": {"quarter": 10}, "T3": {"rest": 10}, "T4": {"quarter": 10}},
+  "P3": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P4": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P5": {"T1": {"two_eighths": 10}, "T2": {"two_eighths": 10}, "T3": {"two_eighths": 10}, "T4": {"two_eighths": 10}},
+  "P6": {"T1": {"rest": 13}, "T2": {"rest": 13}, "T3": {"rest": 13}, "T4": {"rest": 10, "offbeat": 3}},
+  "P7": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P8": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P9": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P10": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P11": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P12": {"T1": {"rest": 10, "two_eighths": 3}, "T2": {"rest": 10, "two_eighths": 3}, "T3": {"rest": 10, "two_eighths": 3}, "T4": {"rest": 10, "two_eighths": 3}},
+  "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P15": {"T1": {"rest": 13}, "T2": {"rest": 10, "quarter": 3}, "T3": {"rest": 13}, "T4": {"rest": 10, "quarter": 3}},
+  "P16": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}}
+ }
+}

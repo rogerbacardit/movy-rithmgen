@@ -65,7 +65,7 @@ def main():
         d = p["defaults"]; iv = p["invariants"]
         o.append("    %d, %d, %d, %d," % (d["density"], d["variation"], d["triplet"], d["layers"]))
         o.append("    %d, %d, %d, %d," % (int(iv["kick_downbeat"]), int(iv["backbeat"]), int(iv["accent_early"]), iv["max_kick"]))
-        o.append('    "%s",' % SHORT[pid])
+        o.append('    "%s",' % (p.get("short") or SHORT[pid]))
         pvd = p.get("pad_velocity", {})
         rows = []
         for i in range(17):

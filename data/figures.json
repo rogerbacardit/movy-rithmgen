@@ -14,7 +14,15 @@
     "rest_3semi":   {"name": "Silencio + 3 semi",    "grid": "binary",  "hits": [0,1,1,1]},
     "rest":         {"name": "Silencio",             "grid": "binary",  "hits": [0,0,0,0]},
     "triplet":      {"name": "Tresillo",             "grid": "ternary", "hits": [1,1,1]},
-    "triplet_skip": {"name": "Tresillo saltado",     "grid": "ternary", "hits": [1,0,1]}
+    "triplet_skip": {"name": "Tresillo saltado",     "grid": "ternary", "hits": [1,0,1]},
+    "last_semi":    {"name": "Ultima semi",          "grid": "binary",  "hits": [0,0,0,1]},
+    "second_semi":  {"name": "Segunda semi",         "grid": "binary",  "hits": [0,1,0,0]},
+    "off_semis":    {"name": "Semis a contra",       "grid": "binary",  "hits": [0,1,0,1]},
+    "last_2semi":   {"name": "2 semi finales",       "grid": "binary",  "hits": [0,0,1,1]},
+    "mid_2semi":    {"name": "2 semi centrales",     "grid": "binary",  "hits": [0,1,1,0]},
+    "first_2semi":  {"name": "2 semi iniciales",     "grid": "binary",  "hits": [1,1,0,0]},
+    "triplet_last": {"name": "Tresillo final",       "grid": "ternary", "hits": [0,0,1]},
+    "triplet_first":{"name": "Tresillo inicial",     "grid": "ternary", "hits": [1,1,0]}
   },
   "pads": {
     "P1":  {"note": 36, "name": "Kick",          "role": "anchor"},

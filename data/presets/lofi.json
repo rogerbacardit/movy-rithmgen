@@ -1,0 +1,120 @@
+{
+ "id": "lofi",
+ "name": "Lo-Fi Hip Hop (swung)",
+ "short": "LOFI",
+ "suggested_bpm": 78,
+ "kit": "any",
+ "swing_default": 0.0,
+ "defaults": {
+  "density": 50,
+  "variation": 25,
+  "triplet": 0,
+  "layers": 7
+ },
+ "invariants": {
+  "kick_downbeat": true,
+  "backbeat": true,
+  "accent_early": true,
+  "max_kick": 6
+ },
+ "layer_order": [
+  [
+   "P1"
+  ],
+  [
+   "P2"
+  ],
+  [
+   "P5"
+  ],
+  [
+   "P4"
+  ],
+  [
+   "P6"
+  ],
+  [
+   "P7"
+  ],
+  [
+   "P12"
+  ],
+  [
+   "P3",
+   "P8",
+   "P9",
+   "P10",
+   "P11",
+   "P13",
+   "P14",
+   "P15",
+   "P16"
+  ]
+ ],
+ "accent_velocity": {
+  "beat_downbeat": 90,
+  "normal": 70,
+  "ghost": 42
+ },
+ "pad_velocity": {
+  "P1": {
+   "beat": 100,
+   "off": 80,
+   "sixteenth": 74,
+   "other": 78
+  },
+  "P2": {
+   "beat": 84,
+   "off": 60,
+   "sixteenth": 48
+  },
+  "P5": {
+   "beat": 58,
+   "off": 44,
+   "sixteenth": 38,
+   "other": 40
+  },
+  "P4": {
+   "beat": 52,
+   "off": 50,
+   "sixteenth": 46,
+   "other": 50
+  },
+  "P6": {
+   "beat": 50,
+   "off": 50,
+   "sixteenth": 46,
+   "other": 50
+  },
+  "P7": {
+   "beat": 36,
+   "off": 34,
+   "sixteenth": 30,
+   "other": 30
+  },
+  "P12": {
+   "beat": 44,
+   "off": 40,
+   "sixteenth": 36,
+   "other": 38
+  }
+ },
+ "rules": {
+  "P1": {"T1": {"quarter": 15}, "T2": {"triplet_last": 12, "rest": 3}, "T3": {"quarter": 10, "triplet_last": 5}, "T4": {"rest": 12, "triplet_last": 3}},
+  "P2": {"T1": {"rest": 10}, "T2": {"quarter": 10}, "T3": {"rest": 10}, "T4": {"quarter": 10}},
+  "P3": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P4": {"T1": {"rest": 13}, "T2": {"rest": 10, "triplet_last": 3}, "T3": {"rest": 13}, "T4": {"triplet_last": 13}},
+  "P5": {"T1": {"triplet_skip": 10, "quarter": 3}, "T2": {"triplet_skip": 13}, "T3": {"triplet_skip": 10, "quarter": 3}, "T4": {"triplet_skip": 13}},
+  "P6": {"T1": {"rest": 13}, "T2": {"rest": 13}, "T3": {"rest": 13}, "T4": {"rest": 10, "triplet_last": 3}},
+  "P7": {"T1": {"triplet_skip": 10}, "T2": {"triplet_skip": 10}, "T3": {"triplet_skip": 10}, "T4": {"triplet_skip": 10}},
+  "P8": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P9": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P10": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P11": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P12": {"T1": {"rest": 10, "quarter": 3}, "T2": {"rest": 13}, "T3": {"rest": 10, "quarter": 3}, "T4": {"rest": 13}},
+  "P13": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P14": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P15": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}},
+  "P16": {"T1": {"rest": 10}, "T2": {"rest": 10}, "T3": {"rest": 10}, "T4": {"rest": 10}}
+ }
+}
