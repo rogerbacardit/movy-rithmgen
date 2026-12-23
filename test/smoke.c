@@ -11,6 +11,8 @@ static int fails, checks;
 static midi_fx_api_v1_t *A; static void *S;
 static double g_beat = -1.0;
 static double fake_beat(void) { return g_beat; }
+static int g_nrep; static host_api_v1_t *host_ref;
+static int fake_send(const uint8_t *m, int len) { if (len == 4 && (m[0] == 8 || m[0] == 9) && m[1] >> 4 == m[0]) g_nrep++; return len; }
 static char *gp(const char *k) { static char b[16384]; b[0] = 0; A->get_param(S, k, b, sizeof b); return b; }
 static void sp(const char *k, const char *v) { A->set_param(S, k, v); }
 
@@ -56,7 +58,7 @@ int main(int argc, char **argv) {
     if (argc < 2) return 2;
     void *h = dlopen(argv[1], RTLD_NOW); if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
     midi_fx_init_fn init = (midi_fx_init_fn)dlsym(h, MIDI_FX_INIT_SYMBOL);
-    host.get_beat_position = fake_beat;
+    host.get_beat_position = fake_beat; host.midi_send_internal = fake_send; host_ref = &host;
     A = init(&host); S = A->create_instance(".", NULL); CHECK(S != NULL, "create");
 
     /* (a) golden */
@@ -218,6 +220,32 @@ int main(int argc, char **argv) {
         CHECK(hit36, "after Live repeat the groove returns");
         g_beat = -1.0; { uint8_t o[16][3]; int l[16], k, nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0; }
         sp("pos", "End");
+    }
+    /* Capture (Movy): every generated message is reported once, passthrough is not; "captured" hands over to the clip */
+    {
+        int j, n36 = 0, late = 0; uint8_t o[16][3]; int l[16], k, nn; const uint8_t in[3] = { 0x99, 40, 90 };
+        sp("play", "On"); sp("repeat", "Off");
+        NR = 0; memset(onstate, 0, sizeof onstate); g_nrep = 0;
+        run(0.0, 1);
+        CHECK(NR > 0 && g_nrep == NR, "reported %d of %d", g_nrep, NR);
+        A->process_midi(S, in, 3, o, l, 16);
+        CHECK(g_nrep == NR, "passthrough is not reported");
+        sp("captured", "bar");
+        CHECK(!strcmp(gp("play"), "On"), "still playing until the bar");
+        j = NR; run(4.0, 1);
+        for (; j < NR; j++) if (R[j].on) late++;
+        CHECK(late == 0 && !strcmp(gp("play"), "Off"), "silent from the bar on (%d notes)", late);
+        CHECK(allclear(), "no note left hanging");
+        CHECK(strstr(gp("state"), "\"play\":0") != NULL, "Play is saved");
+        sp("play", "On"); j = NR; run(8.0, 1);
+        for (; j < NR; j++) if (R[j].on && R[j].note == 36) n36++;
+        CHECK(n36 > 0, "Play On generates again");
+        host_ref->midi_inject_to_move = fake_send; k = g_nrep; run(12.0, 1);
+        CHECK(g_nrep == k, "plain Schwung is told nothing");
+        host_ref->midi_inject_to_move = NULL;
+        sp("captured", "now"); CHECK(!strcmp(gp("play"), "Off"), "captured now");
+        sp("play", "On");
+        g_beat = -1.0; nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0;
     }
     /* Beat Repeat params */
     CHECK(strcmp(gp("repeat"), "Off") == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");

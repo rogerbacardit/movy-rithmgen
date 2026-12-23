@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -364,7 +364,8 @@
             "regen",
             "swap",
             "decay",
-            "triplet"
+            "triplet",
+            "play"
           ],
           "params": [
             {
@@ -382,6 +383,10 @@
             {
               "key": "triplet",
               "label": "Triplet mix"
+            },
+            {
+              "key": "play",
+              "label": "Play"
             }
           ]
         }
@@ -492,6 +497,15 @@
       "max": 100,
       "default": 20,
       "note": "each repeat is this percent softer than the previous one"
+    },
+    "play": {
+      "type": "enum",
+      "values": [
+        "Off",
+        "On"
+      ],
+      "default": "On",
+      "note": "generator on/off; Movy's Capture turns it Off once the beat is in the clip"
     }
   }
 }

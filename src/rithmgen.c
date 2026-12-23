@@ -249,7 +249,7 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
 }
 
 /* ---------- parameters ---------- */
-enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_BPM, NP };
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_BPM, NP };
 typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *const *opts, *const *sopts; } prm_t;
 static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
 static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
@@ -269,6 +269,7 @@ static const prm_t PRM[NP] = {
     { "gate",      "Gate",       "GATE", 0, 3, 1, O_GATE, O_GATE },
     { "pos",       "Position",   "POS",  0, 4, 2, O_POS, S_POS },
     { "decay",     "Decay",      "DCY",  0, 100, 20 , 0, 0 },
+    { "play",      "Play",       "PLAY", 0, 1, 1, O_ONOFF, S_ONOFF },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 , 0, 0 },
 };
 
@@ -284,6 +285,7 @@ typedef struct {
     uint8_t q[QN][3]; int qh, qt;
     rg_ev_t hist[128]; int hist_n;                   /* recently played events (absolute ticks), for Live repeat */
     int live_on, live_t0, live_L, live_ns; double live_f; rg_ev_t live_sl[MAX_EV];   /* Live repeat: captured slice (tick = offset in slice) */
+    int off_at_bar;                                  /* captured: the clip takes over on the next bar */
     unsigned st_seq; char st[40];
 } inst_t;
 
@@ -292,6 +294,7 @@ static const host_api_v1_t *g_host;
 
 static int clampi(int x, int lo, int hi) { return x < lo ? lo : (x > hi ? hi : x); }
 static void update_status(inst_t *I) {
+    if (!I->v[P_PLAY]) { snprintf(I->st, sizeof I->st, "%s GEN OFF", RG_PRESETS[I->v[P_STYLE]].shortn); I->st_seq++; return; }
     snprintf(I->st, sizeof I->st, "%s %dBPM L%d #%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS], I->seed);
     I->st_seq++;
 }
@@ -322,6 +325,7 @@ static void set_value(inst_t *I, int i, int val) {
         const rg_preset_t *S = &RG_PRESETS[val];
         I->v[P_DENS] = S->def_dens; I->v[P_VAR] = S->def_var; I->v[P_TRIP] = S->def_trip; I->v[P_LAYERS] = S->def_layers;
     }
+    if (i == P_PLAY) { I->off_at_bar = 0; if (changed) update_status(I); }
     if (i == P_STYLE || i == P_LAYERS) { I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm; update_status(I); }
 }
 static void latch_bar(inst_t *I, int bar) {
@@ -374,7 +378,11 @@ static void emit_tick(inst_t *I, int tick) {
     for (i = 0; i < I->npend; ) {                       /* note-offs due now (or earlier) */
         if (I->pend[i].due <= tick) { push(I, 0x89, I->pend[i].note, 0); I->pend[i] = I->pend[--I->npend]; } else i++;
     }
-    if (bar != I->cur_bar) latch_bar(I, bar);
+    if (bar != I->cur_bar) {
+        if (I->off_at_bar) set_value(I, P_PLAY, 0);
+        latch_bar(I, bar);
+    }
+    if (!I->v[P_PLAY]) { I->live_on = 0; I->hist_n = 0; return; }
     act = (I->v[P_POS] == 4 && I->v[P_REPEAT] > 0);
     if (!act) I->live_on = 0;
     else if (!I->live_on) live_start(I, tick);
@@ -405,6 +413,15 @@ static int rg_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int 
     return 1;
 }
 
+/* Movy only: report each generated note so the Capture button can keep the beat (it makes no sound). A host with
+ * midi_inject_to_move is plain Schwung, where midi_send_internal would play the note a second time: say nothing there. */
+static void report(const uint8_t m[3]) {
+    uint8_t pk[4];
+    if (!g_host || g_host->midi_inject_to_move || !g_host->midi_send_internal) return;
+    pk[0] = m[0] >> 4; pk[1] = m[0]; pk[2] = m[1]; pk[3] = m[2];
+    g_host->midi_send_internal(pk, 4);
+}
+
 static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], int max) {
     inst_t *I = (inst_t *)p; double beat = -1.0;
     if (!I) return 0;
@@ -417,24 +434,33 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
     } else I->free_beat = 0;
     if (beat < 0.0) {                                   /* transport stopped */
         flush_pending(I); I->last_tick = -2; I->cur_bar = -1; I->live_on = 0; I->hist_n = 0;
+        if (I->off_at_bar) set_value(I, P_PLAY, 0);
     } else {
         int tp = (int)floor(beat * TPB + 1e-6);
         if (I->last_tick == -2 || tp < I->last_tick) I->last_tick = tp - 1;   /* start / loop jump: resync */
         if (tp - I->last_tick > TPB) I->last_tick = tp - TPB;                 /* cap catch-up */
         while (I->last_tick < tp) { I->last_tick++; emit_tick(I, I->last_tick); }
     }
-    return drain(I, out, lens, max);
+    {
+        int n = drain(I, out, lens, max), i;
+        for (i = 0; i < n; i++) report(out[i]);
+        return n;
+    }
 }
 
 #define RET(...) return snprintf(buf, (size_t)len, __VA_ARGS__)
 static void rg_set(void *p, const char *k, const char *v) {
     inst_t *I = (inst_t *)p; int i;
     if (!I || !k || !v) return;
+    if (!strcmp(k, "captured")) {                       /* Movy: this beat is now in the clip; stop or it sounds twice */
+        if (!strcmp(v, "bar")) I->off_at_bar = 1; else set_value(I, P_PLAY, 0);
+        return;
+    }
     if (!strcmp(k, "state")) {                          /* exact restore: style first (it resets the feel), then every value, then the seed */
         const char *f;
-        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY };
+        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY };
         int o;
-        for (o = 0; o < 11; o++) {
+        for (o = 0; o < 12; o++) {
             char q[32]; snprintf(q, sizeof q, "\"%s\":", PRM[ORDER[o]].key);
             if ((f = strstr(v, q))) set_value(I, ORDER[o], atoi(f + strlen(q)));
         }
@@ -470,8 +496,8 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         return pos;
     }
     if (!strcmp(k, "state"))
-        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"seed\":%d}",
-            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->seed);
+        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"play\":%d,\"seed\":%d}",
+            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->v[P_PLAY], I->seed);
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
         if (PRM[i].opts) RET("%s", PRM[i].opts[I->v[i] - PRM[i].lo]);
