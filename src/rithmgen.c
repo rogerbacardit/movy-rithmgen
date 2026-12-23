@@ -161,7 +161,7 @@ static const prm_t PRM[NP] = {
     { "triplet",   "Triplet mix", "TRIP", 0, 100, 0 },
     { "style",     "Style",      "STYL", 0, RG_NPRESET - 1, 0 },
     { "layers",    "Layers",     "LAYR", 1, 4, 4 },
-    { "regen",     "Regen",      "NEW",  0, 1, 0 },
+    { "regen",     "Regen",      "NEW",  0, 99, 0 },
     { "swap",      "Swap",       "SWAP", 0, 1, 0 },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 },
 };
@@ -206,7 +206,7 @@ static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: every sound exc
 }
 static void set_value(inst_t *I, int i, int val) {
     val = clampi(val, PRM[i].lo, PRM[i].hi);
-    if (i == P_REGEN) { I->seed++; I->v[i] = 0; return; }
+    if (i == P_REGEN) { I->v[i] = val; I->seed = val + 1; return; }       /* Regen = pattern seed 0..99 (a new number = a new groove) */
     if (i == P_BPM) return;
     int changed = I->v[i] != val;
     I->v[i] = val;
@@ -348,13 +348,19 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             padmask |= 1u << e[j].pad;
         }
         if (!strcmp(k, "pad_leds")) {
+            int col[32], p;
             if (len < 65) return -1;
-            for (v = 0; v < 32; v++) {
-                int pad = 0, c = 0, p;
-                for (p = 1; p <= 16; p++) if (pad_note_sw(I, p) == 36 + v) pad = p;
-                if (pad) c = (padmask >> pad & 1u) ? COL[pad] : DIM[pad];
-                snprintf(buf + v * 2, 3, "%02X", c);
+            memset(col, 0, sizeof col);
+            for (p = 1; p <= 16; p++) {                      /* reference pass: both banks show every instrument, dim */
+                int a = RG_PAD_NOTE[p] - 36, bnk = RG_PAD_NOTE[p] + 16 - 36;
+                if (a >= 0 && a < 32) col[a] = DIM[p];
+                if (p != 1 && p != 16 && bnk >= 0 && bnk < 32) col[bnk] = DIM[p];
             }
+            for (p = 1; p <= 16; p++) {                      /* active pass: where the sound really is (Swap), bright if it plays this bar */
+                int v = pad_note_sw(I, p) - 36;
+                if (v >= 0 && v < 32) col[v] = (padmask >> p & 1u) ? COL[p] : DIM[p];
+            }
+            for (v = 0; v < 32; v++) snprintf(buf + v * 2, 3, "%02X", col[v]);
             return 64;
         }
         if (len < 33) return -1;

@@ -6,14 +6,18 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 
 ## Controls
 
+One page, 8 knobs: Density, Variation, Triplet mix, Style, Layers, Regen, Swap, BPM hint (read-only).
+
 | Control | Function |
 |---|---|
-| K1 | Density |
-| K2 | Variation (0 = fixed base groove) |
-| K3 | Triplet mix (binary to ternary) |
-| K4 | Style (French Touch / Industrial) |
-| Page 2 | Layers (1-4 complexity), Regen (new seed), Swap (Off/On) |
-| Pad + step LEDs | Pattern view, one colour per instrument: kick red, snare blue, clap light blue, rim violet, closed hat yellow, open hat amber, shaker lime, tambourine green, toms orange, crash/ride white, cowbell/woodblock magenta, sub 808 dark red. Pads (rack notes 36-67): bright colour = plays in this bar, dim same colour = in the kit but silent. The 16 steps show the main instrument hitting each step; white = playhead on an empty step |
+| Density | few or many hits |
+| Variation | 0 = the fixed base groove, higher = more change bar to bar |
+| Triplet mix | binary to ternary on the motion pads |
+| Style | 8 styles, each with its own defaults |
+| Layers | 1-4: how many instruments play |
+| Regen | pattern seed 0-99: a new number is a new groove (needs Variation above 0 to differ) |
+| Swap | Off/On: same pattern on the second pad bank |
+| Pad + step LEDs | Pattern view, one colour per instrument. Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
 
 Pads play and record normally. Nothing is selected or edited per instrument.
 
@@ -80,3 +84,7 @@ for e in engine.generate_bar(presets['french_touch'], figures, seed=3):
     print(e['tick'], e['pad'], e['velocity'])
 PY
 ```
+
+## Record it with Move
+
+Set the slot's MIDI FX mode to **Schw+Move** (Pre mode): the host then injects everything RithmGen generates into Move's own track, so Move plays it and can record it into a clip with its normal Rec button.

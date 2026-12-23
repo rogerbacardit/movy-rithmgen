@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -25,7 +25,11 @@
             "density",
             "variation",
             "triplet",
-            "style"
+            "style",
+            "layers",
+            "regen",
+            "swap",
+            "bpm_hint"
           ],
           "params": [
             {
@@ -45,8 +49,20 @@
               "label": "Style"
             },
             {
-              "level": "page2",
-              "label": "More"
+              "key": "layers",
+              "label": "Layers"
+            },
+            {
+              "key": "regen",
+              "label": "Regen"
+            },
+            {
+              "key": "swap",
+              "label": "Swap"
+            },
+            {
+              "key": "bpm_hint",
+              "label": "BPM hint"
             },
             {
               "level": "v01",
@@ -175,25 +191,6 @@
             {
               "level": "v32",
               "label": "Pad 32"
-            }
-          ]
-        },
-        "page2": {
-          "name": "RithmGen 2",
-          "knobs": [
-            "layers",
-            "regen",
-            "swap"
-          ],
-          "params": [
-            {
-              "key": "layers"
-            },
-            {
-              "key": "regen"
-            },
-            {
-              "key": "swap"
             }
           ]
         },
@@ -400,8 +397,11 @@
       "default": 4
     },
     "regen": {
-      "type": "trigger",
-      "note": "new seed"
+      "type": "int",
+      "min": 0,
+      "max": 99,
+      "default": 0,
+      "note": "pattern seed; a new number = a new groove (needs Variation > 0 to differ)"
     },
     "swap": {
       "type": "enum",
