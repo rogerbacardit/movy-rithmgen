@@ -1,30 +1,66 @@
 # RithmGen
 
-A musical **rhythm generator MIDI FX** for Ableton Move (Movy / Schwung). It is clocked by Move's transport and emits drum notes on its own: no input needed, no sounds inside. The instrument that follows it in the chain (Drum Rack, TR-8S kit, sampler...) makes the sound.
+A drum pattern generator **MIDI FX** for Movy on the Ableton Move. Press Play and it writes a groove in one of 32 styles, or give it your own kick and snare and it builds the rest of the kit around them.
 
-It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 ... T4 = 4/4). Every drum pad gets one rhythmic figure per beat (quarter, two eighths, offbeat, syncopation, triplet...) chosen by a per-style rule engine, and hard musical invariants are enforced afterwards (kick on the one, snare/clap backbeat on 2 and 4, ghost notes only on the last 16th of beat 4, secondary percussion only near the end of the bar).
+It makes notes, not sound: put a drum kit after it on the track. The patterns are not random hits. Each sound picks a rhythmic figure for each beat from rules written for the style.
+
+Guía en español: [README.es.md](README.es.md). Illustrated page: [docs/index.html](docs/index.html). How the engine works: [docs/SPEC.md](docs/SPEC.md).
+
+| Page 1 | Page 2 |
+|---|---|
+| <img src="docs/img/page1.png" width="380"> | <img src="docs/img/page2.png" width="380"> |
+
+## Quick start
+
+1. Load a drum kit on a Movy track and choose RithmGen as its MIDI FX.
+2. Press Play. The beat starts on its own.
+3. Choose a **Style**, then turn **Layers** (how many sounds) and **Density** (how many hits).
+4. After at least one full bar, press **Capture**. The last 1, 2 or 4 bars go into the clip and RithmGen turns itself off, so nothing sounds twice. Turn **Play** On (page 2) to generate again.
+
+## Follow: your kick and snare
+
+1. Write a kick and a snare in the clip, with the steps or the pads.
+2. Turn **Follow** On (page 2) and press Play.
+3. The first bar is only yours. The rest of the kit joins on the second. If you stop and press Play again, it joins from your first hit.
+
+- Your kick and snare are never added to, moved or removed, even at full Density.
+- The sub 808 plays with your kick, the clap backs your main snare hits, the open hat stays off the kick, and toms and percussion move to the gaps.
+- The snare is note 38. If you do not use it, what you play on 37, 39 or 40 counts as the snare, because some kits keep it there.
+- Any other sound you play is yours too: RithmGen stays off that pad.
+- An empty clip stays silent. If you jump to one without stopping, the previous groove can last one more bar.
+- Clips of 1, 2 or 4 bars are recognised. In a 1-bar clip an edit is followed on the next bar; in longer clips, when that bar comes round again.
+- With a kick but no snare, no snare is added.
+- The 16 steps show your clip. Style, Density, Variation, Layers and Repeat act only on what RithmGen adds.
 
 ## Controls
 
-**Page 1 (8 knobs):** Density, Variation, Style, Layers, Repeat, Rate, Gate, Position. **Page 2:** Regen, Swap, Decay, Triplet mix, Play, Follow.
+### Page 1
 
-| Control | Function |
-|---|---|
-| Density | real thinning below 50 and filling above 50 (about 16 to 68 hits per bar in French Touch) |
-| Variation | 0 = the fixed base groove; higher = other figures appear and every 4th bar gets a tom fill |
-| Style | 32 styles, each with its own defaults |
-| Layers | 1-16: how many instruments play, added one by one in the style's priority order (kick first) |
-| Repeat | Beat Repeat, stepped, 3 positions (Off, 50%, 100%): chance that a bar gets a repeat zone. With Position Live, any step above Off turns the live repeat on |
-| Rate | size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
-| Gate | length of the repeat zone: 1/2, 1, 2 or 4 beats |
-| Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar), or **Live**: the moment Repeat goes above 0 it loops what just played, right now, until Repeat goes back to 0 (Gate is ignored) |
-| Decay | each repeat is this percent softer than the previous one |
-| Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
-| Swap | Off/On: same pattern with other sounds of the kit (pads trade places in pairs, kick and sub stay) |
-| Play | generator On/Off. Capturing the beat in Movy turns it Off, so the clip does not double it; turn it On to generate again. While Off, pads light as their sound plays and the step buttons show the clip |
-| Follow | On: **you write the kick (36) and snare (38)**, in the clip steps or on the pads, and RithmGen generates everything else around them. See below |
-| Triplet mix | tresillos on the motion pads (hats, shaker, tambourine) |
-| Pad + step LEDs | Pattern view, one distinct colour per instrument. Both pad banks always show every instrument: bright = plays this bar, dim = reference. The 16 steps show the main instrument hitting each step |
+| Knob | Name | What it does |
+|---|---|---|
+| DENS | Density | Below 50 removes hits, weakest first; above 50 adds them |
+| VAR | Variation | 0 repeats the same bar. Higher brings other figures, tom fills every fourth bar and crashes |
+| STYL | Style | 32 styles. Each brings its own Density, Variation, Triplet and Layers, which you can then move |
+| LAYR | Layers | 1 to 16: how many sounds play, added in the style's order |
+| REP | Repeat | Beat Repeat: Off, in 50% of the bars, or in 100% |
+| RATE | Rate | Size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
+| GATE | Gate | How long the repeat lasts: 1/2, 1, 2 or 4 beats. Not used in Live |
+| POS | Position | Where the repeat falls: Start, Mid, End, Random or **Live** |
+
+With Position on **Live**, turning Repeat above Off loops what just played, right away, until you turn it Off.
+
+### Page 2
+
+| Control | Name | What it does |
+|---|---|---|
+| NEW | Regen | A new groove in the same style. Needs Variation above 0 |
+| SWAP | Swap | Same pattern, other sounds of the kit. Kick and sub stay |
+| DCY | Decay | How much softer each repeat gets |
+| TRIP | Triplet mix | Triplets on hats, shaker and tambourine |
+| PLAY | Play | Generator on or off. Capture turns it Off |
+| FLLW | Follow | Build the kit around your kick and snare |
+
+All controls act on the whole pattern, not on one pad. Changes are heard from the next bar.
 
 ## Styles
 
@@ -65,69 +101,54 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Indie / Dream Pop (half time) | 130 | snare on 3, ride eighths |
 | Motorik / Krautrock | 145 | straight driving beat, eighth-note hats |
 
-Suggested BPM is only displayed; Move's tempo is never changed. The later 24 styles are written as drum grids in [tools/build_presets_v10.py](tools/build_presets_v10.py): edit a grid, run it, then `tools/check.sh`. New styles go at the end of the list, because saved sets remember the style by number. Presets are plain JSON in [data/presets/](data/presets/). Jazz, Bossa and Experimental turn off the backbeat/kick-on-one rules through per-preset `invariants` flags.
+The tempo is a suggestion shown on screen; RithmGen never changes the Move's.
 
-## Follow: your kick and snare, RithmGen does the rest
+## Pads
 
-1. Put a kick and a snare in the clip.
-2. Turn **Follow** On (page 2) and press Play.
-3. The first bar only listens (just your groove). With an empty clip RithmGen stays silent. From bar 2 the kit adapts to it.
+All 16 sounds sit on notes 36 to 51, the 16 pads of the Move's stock kits, each where most of those kits keep something similar. Your kit may hold another sound on a pad.
 
-- Your kick and snare are never added to, removed or moved, even at full Density.
-- The sub 808 plays on your kicks, claps back your main snare hits, the open hat avoids the kick, and toms and percussion move to the gaps.
-- The snare is note 38; if you do not use it, whatever you play on 37, 39 or 40 counts as the snare (many kits keep it there).
-- Any sound you play yourself is yours: RithmGen stays off that pad.
-- Phrases of 1, 2 or 4 bars are recognised. Edits are followed on the next bar in a 1-bar clip. Pressing Play again starts already adapted.
-- With no snare, claps keep the style's own backbeat. In a longer phrase, a bar with neither kick nor snare gets only the hat.
-- Style, Density, Variation, Layers and Repeat act on the generated part. The 16 steps show your clip.
+| | | | |
+|---|---|---|---|
+| 48 Cowbell | 49 Crash | 50 Tambourine | 51 Ride |
+| 44 Shaker | 45 Mid tom | 46 Open hat | 47 High tom |
+| 40 Woodblock | 41 Sub 808 | 42 Closed hat | 43 Low tom |
+| 36 Kick | 37 Rim | 38 Snare | 39 Clap |
 
-## Swap (page 2)
+Each sound has its own color. A bright pad plays in this bar and a dim one is resting. The 16 steps show the pattern, colored by the main sound on each step. With Play Off or Follow On, the steps show your clip and pads light as they sound.
 
-Same pattern, other sounds: pads trade places in pairs inside the kit, kick and sub stay. Snare 38 <-> 40, rim 37 <-> clap 39, closed hat 42 <-> shaker 44, low tom 43 <-> hi tom 47, mid tom 45 <-> cowbell 48, open hat 46 <-> ride 51, crash 49 <-> tambourine 50. Pad colours follow.
-
-## Drum map
-
-All 16 sounds sit on notes 36-51, the 16 pads of Move's stock kits, each where most of those kits keep the closest sound: P1 Kick 36, P2 Snare 38, P3 Clap 39, P4 Rim 37, P5 Closed HH 42, P6 Open HH 46, P7 Shaker 44, P8-P10 Toms 43/45/47, P11 Crash 49, P12 Ride 51, P13 Cowbell 48, P14 Woodblock 40, P15 Tambourine 50, P16 Sub 808 41. See [data/figures.json](data/figures.json).
-
-## Repository layout
-
-```
-data/figures.json        figure catalog, 12 ticks/beat grid, pad map
-data/presets/*.json      style rules (weights per pad per beat, layer order)
-docs/SPEC.md             full technical spec, rules of thumb, step reference table
-tools/engine.py          Python reference engine (source of truth for the C port)
-test/test_engine.py      unit tests (invariants over many seeds)
-module.json              Move module manifest
-src/                     C DSP (rithmgen.c + generated rithmgen_data.h)
-tools/gen_*.py           regenerate the C data header and golden test vectors
-```
-
-## Status
-
-Spec, data, presets, the Python reference engine and the C DSP are done. The C port reproduces the Python engine exactly (every style, over the full parameter grid) and passes a host smoke test (`make test`, or `tools/check.sh` for the full check in parallel, about 30 seconds). Not yet tested by ear on a real Move.
+**Swap** trades these pairs: 38 and 40, 37 and 39, 42 and 44, 43 and 47, 45 and 48, 46 and 51, 49 and 50.
 
 ## Install
 
+Needs `aarch64-linux-gnu-gcc`.
+
 ```bash
-make arm      # needs aarch64-linux-gnu-gcc; builds build/stage/rithmgen/
+make arm
 scp -r build/stage/rithmgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/
 ```
 
-Restart the Move, then add RithmGen as a MIDI FX on a drum track. It follows Move's transport and plays on MIDI channel 10 (notes 36-51).
+Then power the Move fully off and on. When updating, do not copy over a `dsp.so` that is in use: copy it under another name and rename it with `mv`.
 
-## Try the engine
+**Capture** needs a Movy build that records notes generated by a MIDI FX. Movy's Rec does not record them.
+
+## If something is wrong
+
+| What happens | Why |
+|---|---|
+| No sound at all | Play is Off (Capture turns it off), or Follow is On and the clip has no kick or snare |
+| A new clip already plays a beat | RithmGen is generating it live. Turn Play Off, or Follow On |
+| Everything sounds doubled | The clip already holds the captured beat and Play is On |
+| Regen changes nothing | Variation is 0 |
+| Capture finds nothing | It needs at least one full bar |
+| An update is not heard | Power the Move fully off and on |
+
+## Development
+
+`tools/engine.py` is the reference engine; `src/rithmgen.c` reproduces it note for note, checked against golden files.
 
 ```bash
-python3 -m unittest discover -s test -v
-python3 - <<'PY'
-import sys; sys.path.insert(0, 'tools')
-import engine
-figures, presets = engine.load_data('.')
-for e in engine.generate_bar(presets['french_touch'], figures, seed=3):
-    print(e['tick'], e['pad'], e['velocity'])
-PY
+tools/check.sh              # every check, in parallel (about 30 s)
+python3 tools/gen_docs.py   # rebuild docs/index.html from the engine and this README
 ```
 
-## Record it with Move
-
-Set the slot's MIDI FX mode to **Schw+Move** (Pre mode): the host then injects everything RithmGen generates into Move's own track, so Move plays it and can record it into a clip with its normal Rec button.
+The last 24 styles are written as drum grids in [tools/build_presets_v10.py](tools/build_presets_v10.py): edit a grid, run it, then `tools/check.sh`. Add new styles at the end of the list, because saved sets remember a style by its number.

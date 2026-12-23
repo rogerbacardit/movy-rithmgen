@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RithmGen for Ableton Move</title>
+<meta name="description" content="A drum pattern generator MIDI FX for Movy on the Ableton Move: {{NSTYLES}} styles, Beat Repeat, and a Follow mode that builds the kit around your own kick and snare.">
+<style>
+:root{--bg:#14161a;--panel:#1c1f25;--line:#2a2e36;--fg:#eceef2;--dim:#9aa1ae;--acc:#ffd640;--blue:#5a96ff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:1040px;margin:0 auto;padding:0 20px 80px}
+header{padding:72px 0 40px}
+.tag{color:var(--acc);font:600 13px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;text-transform:uppercase}
+h1{font-size:clamp(40px,7vw,72px);line-height:1.02;margin:14px 0 18px;letter-spacing:-.03em}
+.lead{max-width:640px;color:var(--dim);font-size:19px;margin:0}
+h2{font-size:28px;letter-spacing:-.02em;margin:72px 0 6px}
+h2+p{color:var(--dim);margin:0 0 24px;max-width:640px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+figure{margin:0;min-width:0}
+.two img{width:100%;display:block;image-rendering:pixelated;border:1px solid var(--line);border-radius:12px}
+figcaption{color:var(--dim);font-size:14px;line-height:1.45;margin:8px 0}
+figcaption b{color:var(--fg);font-size:16px}figcaption i{color:var(--acc);font:600 12px ui-monospace,Menlo,monospace}
+.box,.styles figure{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px 16px}
+.styles{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+svg{width:100%;height:auto;display:block}
+svg text{fill:var(--dim);font:11px ui-monospace,Menlo,monospace}
+svg .b{fill:#262a32}svg .o{fill:#20232a}
+.pads{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:520px}
+.pads div{border-radius:8px;padding:12px 10px;font:12px/1.3 ui-monospace,Menlo,monospace;min-height:68px}
+.pads b{display:block;font:600 14px/1.3 -apple-system,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border:0}
+th{color:var(--dim);font-weight:600;font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+td:first-child{font:600 14px ui-monospace,Menlo,monospace;color:var(--acc);white-space:nowrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:6px 8px;margin-top:20px}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0 0 20px;display:grid;gap:12px}
+ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px 14px 58px;position:relative}
+ol.steps li::before{content:counter(s);position:absolute;left:16px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#14161a;font-weight:700;display:grid;place-items:center;font-size:14px}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;overflow:auto;font:13.5px/1.6 ui-monospace,Menlo,monospace}
+footer{margin-top:80px;color:var(--dim);font-size:14px}
+a{color:var(--blue)}
+@media (max-width:720px){.two,.styles{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="tag">MIDI FX &middot; Movy &middot; Ableton Move</div>
+  <h1>RithmGen</h1>
+  <p class="lead">A drummer for your Move. Press Play and it writes a groove in one of {{NSTYLES}} styles, or give it your kick and snare and it builds the rest of the kit around them. Capture puts the result in the clip.</p>
+</header>
+
+<h2 style="margin-top:8px">Start here</h2>
+<p>RithmGen makes notes, not sound. It needs a drum kit after it on the track.</p>
+<ol class="steps">
+  <li>Load a drum kit on a track and choose RithmGen as its MIDI FX.</li>
+  <li>Press Play. The beat starts on its own.</li>
+  <li>Choose a Style, then turn Layers (how many sounds) and Density (how many hits).</li>
+  <li>After at least one full bar, press Capture. The last 1, 2 or 4 bars go into the clip and RithmGen turns itself off.</li>
+</ol>
+
+<h2>Follow: your kick and snare</h2>
+<p>Write a kick and a snare in the clip, turn Follow on (page 2) and press Play. The first bar is only yours; the rest of the kit joins on the second.</p>
+<div class="two">
+  <figure class="box"><figcaption><b>You write</b></figcaption>{{YOURS}}</figure>
+  <figure class="box"><figcaption><b>RithmGen adds</b> (French Touch)</figcaption>{{REST}}</figure>
+</div>
+<div class="panel"><table>
+<tr><th>Sound</th><th>What it does</th></tr>
+<tr><td>Kick, snare</td><td>Yours. Never added to, moved or removed</td></tr>
+<tr><td>Sub 808</td><td>Plays with your kick</td></tr>
+<tr><td>Clap</td><td>Backs your main snare hits</td></tr>
+<tr><td>Open hat</td><td>Stays off your kick</td></tr>
+<tr><td>Toms, percussion</td><td>Move to the gaps you leave</td></tr>
+<tr><td>Anything else you play</td><td>Becomes yours too: RithmGen stays off that pad</td></tr>
+</table></div>
+<p style="color:var(--dim)">An empty clip stays silent. Clips of 1, 2 or 4 bars are recognised.</p>
+
+<h2>Controls</h2>
+<p>Two pages of knobs.</p>
+<div class="two">
+  <figure><img src="img/page1.png" alt="RithmGen page 1 on the Move display"><figcaption>Page 1: the groove and Beat Repeat</figcaption></figure>
+  <figure><img src="img/page2.png" alt="RithmGen page 2 on the Move display"><figcaption>Page 2: new groove, sounds, and the switches</figcaption></figure>
+</div>
+<div class="panel"><table>
+<tr><th>Page 1</th><th>What it does</th></tr>
+<tr><td>DENS</td><td>Density. Below 50 removes hits, weakest first; above 50 adds them</td></tr>
+<tr><td>VAR</td><td>Variation. 0 repeats the same bar. Higher brings other figures, tom fills and crashes</td></tr>
+<tr><td>STYL</td><td>Style. Each one brings its own Density, Variation, Triplet and Layers</td></tr>
+<tr><td>LAYR</td><td>Layers, 1 to 16: how many sounds play, added in the style's order</td></tr>
+<tr><td>REP</td><td>Beat Repeat: Off, in half of the bars, or in all of them</td></tr>
+<tr><td>RATE</td><td>Size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T</td></tr>
+<tr><td>GATE</td><td>How long the repeat lasts: 1/2, 1, 2 or 4 beats</td></tr>
+<tr><td>POS</td><td>Where it falls: Start, Mid, End, Random, or Live, which loops what just played until you turn REP Off</td></tr>
+</table></div>
+<div class="panel"><table>
+<tr><th>Page 2</th><th>What it does</th></tr>
+<tr><td>NEW</td><td>A new groove in the same style. Needs Variation above 0</td></tr>
+<tr><td>SWAP</td><td>Same pattern, other sounds of the kit. Kick and sub stay</td></tr>
+<tr><td>DCY</td><td>How much softer each repeat gets</td></tr>
+<tr><td>TRIP</td><td>Triplets on hats, shaker and tambourine</td></tr>
+<tr><td>PLAY</td><td>Generator on or off. Capture turns it off</td></tr>
+<tr><td>FLLW</td><td>Follow your kick and snare</td></tr>
+</table></div>
+
+<h2>Pads and colors</h2>
+<p>RithmGen uses the 16 pads of a Move kit, notes 36 to 51. A bright pad plays in this bar; a dim one is resting. Kits differ, so a pad can hold another sound in yours.</p>
+<div class="pads">{{PADS}}</div>
+
+<h2>{{NSTYLES}} styles</h2>
+<p>The basic bar of each style at its own Layers, with Density at 50 and Variation at 0. Brighter means louder. The tempo is a suggestion; RithmGen never changes the Move's.</p>
+<div class="styles">
+{{STYLES}}
+</div>
+
+<h2>Install</h2>
+<p>From a clone of the repository, with an aarch64-linux-gnu C compiler.</p>
+<pre>make arm
+scp -r build/stage/rithmgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/</pre>
+<p style="color:var(--dim)">Then power the Move fully off and on. Capture needs a Movy build that records notes made by a MIDI FX.</p>
+
+<footer>RithmGen {{VERSION}} &middot; <a href="https://github.com/rogerbacardit/movy-rithmgen">Source and technical spec</a></footer>
+</main>
+</body>
+</html>
