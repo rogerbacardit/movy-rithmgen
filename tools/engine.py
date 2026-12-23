@@ -1,5 +1,6 @@
 """Reference rules engine for RithmGen (pure stdlib)."""
 import json
+import math
 import os
 
 MASK64 = (1 << 64) - 1
@@ -57,7 +58,7 @@ def _pick(rng, weights, figures, density):
     for fid, w in weights.items():
         hits = figures["figures"][fid]["hits"]
         fill = sum(hits) / len(hits)
-        items.append((fid, w * ((1 - density) * (1 - fill) + density * fill + 0.1)))
+        items.append((fid, math.sqrt(w) * ((1 - density) * (1 - fill) + density * fill + 0.1)))
     total = sum(w for _, w in items)
     r = rng.random() * total
     acc = 0.0
@@ -113,6 +114,52 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=4,
                 fid = "triplet" if rng.random() < 0.5 else "triplet_skip"
             s.update(_fig_ticks(figures, fid, b))
         ticks[pad] = s
+
+    # Density: real thinning (<0.5) / filling (>0.5). Variation 0 keeps the groove fixed (seed-independent).
+    ks = f"{seed}:{bar_index}" if variation > 0 else "0:0"
+    for pad in list(ticks):
+        ts = ticks[pad]
+        rng = Rng(f"{ks}:{pad}:dens")
+        if density < 0.5:
+            p = (0.5 - density) * 2 * 0.7
+            keep = set()
+            for t in sorted(ts):
+                prot = ((pad in ("P1", "P16") and t % 12 == 0) or
+                        (pad in ("P2", "P3") and t in (12, 36)))
+                r = rng.random()
+                if prot or r >= p * (1.0, 0.8, 0.5, 0.2)[_strength(t)]:
+                    keep.add(t)
+            ticks[pad] = keep
+        elif density > 0.5:
+            q = (density - 0.5) * 2 * 0.6
+            role = figures["pads"][pad]["role"]
+            add = set(ts)
+            for t in range(BAR_TICKS):
+                if t in ts:
+                    continue
+                pr = 0.0
+                if role == "motion" and t % 3 == 0:
+                    pr = q * (0.6 if t % 6 == 0 else 1.0)
+                elif pad in ("P1", "P16") and t % 12 == 6:
+                    pr = q * 0.35
+                elif pad == "P2" and t == 45:
+                    pr = q * 0.5
+                elif pad in ("P8", "P9", "P10") and t >= 36 and t % 3 == 0 and t != 36:
+                    pr = q * 0.25
+                if pr > 0.0 and rng.random() < pr:
+                    add.add(t)
+            ticks[pad] = add
+    # Phrase fills: bar 4 of every 4 gets a tom fill, bar 1 may open with a crash (strength = variation)
+    if variation > 0:
+        if bar_index % 4 == 3:
+            rng = Rng(f"{seed}:{bar_index}:fill")
+            for t, pad in ((30, "P10"), (33, "P10"), (39, "P9"), (42, "P8"), (45, "P8")):
+                if rng.random() < variation and pad in ticks:
+                    ticks[pad].add(t)
+        if bar_index % 4 == 0:
+            rng = Rng(f"{seed}:{bar_index}:crash")
+            if rng.random() < variation * 0.5 and "P11" in ticks:
+                ticks["P11"].add(0)
 
     # Invariants (per-preset flags)
     inv = dict(DEFAULT_INVARIANTS)

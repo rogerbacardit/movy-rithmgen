@@ -10,8 +10,8 @@ One page, 8 knobs: Density, Variation, Triplet mix, Style, Layers, Regen, Swap, 
 
 | Control | Function |
 |---|---|
-| Density | few or many hits |
-| Variation | 0 = the fixed base groove, higher = more change bar to bar |
+| Density | real thinning below 50 and filling above 50 (about 23 to 56 hits per bar in French Touch) |
+| Variation | 0 = the fixed base groove; higher = other figures appear and every 4th bar gets a tom fill |
 | Triplet mix | binary to ternary on the motion pads |
 | Style | 8 styles, each with its own defaults |
 | Layers | 1-4: how many instruments play |

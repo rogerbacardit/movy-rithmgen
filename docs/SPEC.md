@@ -142,6 +142,12 @@ Motion pads put their highest velocity on the first step (tick 0) of each beat; 
 
 ---
 
+## 5.4 Density, Variation and phrase fills (v0.4)
+
+- **Variation** flattens the figure weights (sqrt of each weight) so alternatives really appear; 0 keeps the groove fixed for any seed.
+- **Density** is a real thinning/filling stage after the figures are chosen: below 50 it drops weak hits (beat-strength weighted, up to 70%), keeping kick on the beat and the snare/clap backbeat; above 50 it adds hats/shaker 16ths, off-beat kicks, a snare ghost at tick 45 and T4 tom hits. Measured on French Touch: 22.7 hits/bar at 0, 33 at 50, 56 at 100.
+- **Phrase fills:** every 4th bar (bar_index % 4 == 3) can add a tom fill on ticks 30, 33, 39, 42, 45; every 1st bar can open with a crash. Probability = Variation. The seed (Regen) decides which bars get them.
+
 ## 6. Musical hierarchy and hard invariants
 
 These are the constraints the engine must enforce after picking figures. Status column: whether the current preset data already satisfies the rule (see section 13 for conflicts).

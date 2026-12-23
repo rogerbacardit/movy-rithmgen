@@ -49,7 +49,7 @@ static int pick(rg_rng_t *rng, const rg_beat_t *b, double density) {
         int sum = 0, k;
         for (k = 0; k < f->nslots; k++) sum += f->hits[k];
         double fill = (double)sum / (double)f->nslots;
-        wv[i] = b->w[i] * ((1 - density) * (1 - fill) + density * fill + 0.1);
+        wv[i] = sqrt(b->w[i]) * ((1 - density) * (1 - fill) + density * fill + 0.1);
     }
     for (i = 0; i < b->n; i++) total += wv[i];
     r = rng_random(rng) * total;
@@ -98,6 +98,51 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
             s |= fig_mask(fid, b);
         }
         ticks[pad] = s; present[pad] = 1;
+    }
+    /* Density: real thinning (<0.5) / filling (>0.5). Variation 0 keeps the groove fixed (seed-independent). */
+    {
+        char ks[40]; int pd2;
+        if (variation > 0) snprintf(ks, sizeof ks, "%d:%d", seed, bar_index); else snprintf(ks, sizeof ks, "0:0");
+        for (pd2 = 1; pd2 <= 16; pd2++) {
+            if (!present[pd2]) continue;
+            rg_rng_t rng; int t; uint64_t ts = ticks[pd2];
+            snprintf(key, sizeof key, "%s:P%d:dens", ks, pd2); rng_init(&rng, key);
+            if (density < 0.5) {
+                static const double fac[4] = { 1.0, 0.8, 0.5, 0.2 };
+                double pr = (0.5 - density) * 2 * 0.7; uint64_t keep = 0;
+                for (t = 0; t < BAR_TICKS; t++) {
+                    if (!(ts >> t & 1)) continue;
+                    int prot = ((pd2 == 1 || pd2 == 16) && t % 12 == 0) || ((pd2 == 2 || pd2 == 3) && (t == 12 || t == 36));
+                    double r = rng_random(&rng);
+                    if (prot || r >= pr * fac[strength(t)]) keep |= 1ULL << t;
+                }
+                ticks[pd2] = keep;
+            } else if (density > 0.5) {
+                double q = (density - 0.5) * 2 * 0.6; uint64_t add = ts;
+                for (t = 0; t < BAR_TICKS; t++) {
+                    double pr = 0.0;
+                    if (ts >> t & 1) continue;
+                    if (RG_PAD_MOTION[pd2] && t % 3 == 0) pr = q * (t % 6 == 0 ? 0.6 : 1.0);
+                    else if ((pd2 == 1 || pd2 == 16) && t % 12 == 6) pr = q * 0.35;
+                    else if (pd2 == 2 && t == 45) pr = q * 0.5;
+                    else if ((pd2 == 8 || pd2 == 9 || pd2 == 10) && t >= 36 && t % 3 == 0 && t != 36) pr = q * 0.25;
+                    if (pr > 0.0 && rng_random(&rng) < pr) add |= 1ULL << t;
+                }
+                ticks[pd2] = add;
+            }
+        }
+    }
+    /* Phrase fills: bar 4 of every 4 gets a tom fill, bar 1 may open with a crash (strength = variation) */
+    if (variation > 0) {
+        if (bar_index % 4 == 3) {
+            static const int ft[5] = { 30, 33, 39, 42, 45 }, fp[5] = { 10, 10, 9, 8, 8 }; rg_rng_t rng; int i2;
+            snprintf(key, sizeof key, "%d:%d:fill", seed, bar_index); rng_init(&rng, key);
+            for (i2 = 0; i2 < 5; i2++) if (rng_random(&rng) < variation && present[fp[i2]]) ticks[fp[i2]] |= 1ULL << ft[i2];
+        }
+        if (bar_index % 4 == 0) {
+            rg_rng_t rng; snprintf(key, sizeof key, "%d:%d:crash", seed, bar_index); rng_init(&rng, key);
+            if (rng_random(&rng) < variation * 0.5 && present[11]) ticks[11] |= 1ULL;
+        }
     }
     /* invariants (per-preset flags) */
     if (P->inv_kick) {
