@@ -17,7 +17,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Repeat | Beat Repeat: chance (0-100) that a bar gets a repeat zone. 0 = off |
 | Rate | size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
 | Gate | length of the repeat zone: 1/2, 1, 2 or 4 beats |
-| Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar) |
+| Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar), or **Live**: the moment Repeat goes above 0 it loops what just played, right now, until Repeat goes back to 0 (Gate is ignored) |
 | Decay | each repeat is this percent softer than the previous one |
 | Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
 | Swap | Off/On: same pattern on the second pad bank (everything except kick and sub moves 16 notes up) |

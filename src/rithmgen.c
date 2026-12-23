@@ -77,7 +77,7 @@ static int pad_rank(int pad) {                            /* order of the string
 static int beat_repeat(rg_ev_t *ev, int n, int seed, int bar, double chance, int rate, int gate, int pos, double decay) {
     rg_rng_t rng; char key[64]; double r1, r2, f = 1.0; int L, G, zs, ze, ns = 0, m = 0, i, k;
     rg_ev_t sl[MAX_EV], out[MAX_EV];
-    if (chance <= 0.0) return n;
+    if (chance <= 0.0 || pos >= 4) return n;           /* pos 4 = Live: handled in real time by emit_tick */
     snprintf(key, sizeof key, "%d:%d:rep", seed, bar); rng_init(&rng, key);
     r1 = rng_random(&rng); r2 = rng_random(&rng);
     if (r1 >= chance) return n;
@@ -254,7 +254,7 @@ typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *cons
 static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
 static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
 static const char *const O_GATE[] = { "1/2", "1", "2", "4" };
-static const char *const O_POS[] = { "Start", "Mid", "End", "Random" }, *const S_POS[] = { "STRT", "MID", "END", "RND" };
+static const char *const O_POS[] = { "Start", "Mid", "End", "Random", "Live" }, *const S_POS[] = { "STRT", "MID", "END", "RND", "LIVE" };
 static const prm_t PRM[NP] = {
     { "density",   "Density",    "DENS", 0, 100, 50 , 0, 0 },
     { "variation", "Variation",  "VAR",  0, 100, 30 , 0, 0 },
@@ -266,7 +266,7 @@ static const prm_t PRM[NP] = {
     { "repeat",    "Repeat",     "REP",  0, 100, 0 , 0, 0 },
     { "rate",      "Rate",       "RATE", 0, 4, 1, O_RATE, O_RATE },
     { "gate",      "Gate",       "GATE", 0, 3, 1, O_GATE, O_GATE },
-    { "pos",       "Position",   "POS",  0, 3, 2, O_POS, S_POS },
+    { "pos",       "Position",   "POS",  0, 4, 2, O_POS, S_POS },
     { "decay",     "Decay",      "DCY",  0, 100, 20 , 0, 0 },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 , 0, 0 },
 };
@@ -281,6 +281,8 @@ typedef struct {
     double free_beat;
     pend_t pend[NPEND]; int npend;
     uint8_t q[QN][3]; int qh, qt;
+    rg_ev_t hist[128]; int hist_n;                   /* recently played events (absolute ticks), for Live repeat */
+    int live_on, live_t0, live_L, live_ns; double live_f; rg_ev_t live_sl[MAX_EV];   /* Live repeat: captured slice (tick = offset in slice) */
     unsigned st_seq; char st[40];
 } inst_t;
 
@@ -327,22 +329,59 @@ static void latch_bar(inst_t *I, int bar) {
                              I->v[P_REPEAT] / 100.0, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->ev);
     I->cur_bar = bar;
 }
+static void fire(inst_t *I, int tick, int pad, int vel) {
+    int note = pad_note_sw(I, pad), len = (pad == 6 || pad == 11 || pad == 12 || pad == 16) ? 6 : 3, j;
+    for (j = 0; j < I->npend; j++) if (I->pend[j].note == note) {   /* retrigger: release first */
+        push(I, 0x89, note, 0); I->pend[j] = I->pend[--I->npend]; break;
+    }
+    if (I->npend >= NPEND) return;
+    push(I, 0x99, note, vel);
+    I->pend[I->npend].note = note; I->pend[I->npend].due = tick + len; I->npend++;
+}
+static void hist_add(inst_t *I, int tick, int pad, int vel) {
+    int i, k = 0;
+    if (I->hist_n >= 128) {                                           /* drop everything older than 48 ticks */
+        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick >= tick - 48) I->hist[k++] = I->hist[i];
+        I->hist_n = k;
+        if (I->hist_n >= 128) { memmove(I->hist, I->hist + 1, 127 * sizeof(rg_ev_t)); I->hist_n = 127; }
+    }
+    I->hist[I->hist_n].tick = tick; I->hist[I->hist_n].pad = pad; I->hist[I->hist_n].vel = vel; I->hist_n++;
+}
+/* Live repeat: the moment it is switched on, the slice that just played is captured and looped (softer each time) until it is switched off. */
+static void live_start(inst_t *I, int tick) {
+    int L = REP_RATE_T[I->v[P_RATE]], i, ns = 0, tm = -1;
+    for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick >= tick - L && I->hist[i].tick < tick) {
+        I->live_sl[ns] = I->hist[i]; I->live_sl[ns].tick = I->hist[i].tick - (tick - L); ns++;
+    }
+    if (!ns) {                                                        /* quiet slice: grab the most recent tick that had notes (within 2 beats) */
+        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick < tick && I->hist[i].tick >= tick - 24 && I->hist[i].tick > tm) tm = I->hist[i].tick;
+        if (tm < 0) return;                                           /* nothing played yet: stay armed, try again next tick */
+        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick == tm) { I->live_sl[ns] = I->hist[i]; I->live_sl[ns].tick = 0; ns++; }
+    }
+    I->live_ns = ns; I->live_L = L; I->live_t0 = tick; I->live_f = 1.0; I->live_on = 1;
+}
+static void live_play(inst_t *I, int tick) {
+    int ph = (tick - I->live_t0) % I->live_L, i;
+    if (ph == 0 && tick > I->live_t0) I->live_f *= (1.0 - I->v[P_DECAY] / 100.0);
+    for (i = 0; i < I->live_ns; i++) if (I->live_sl[i].tick == ph) {
+        int v = (int)((double)I->live_sl[i].vel * I->live_f); if (v < 1) v = 1; if (v > 127) v = 127;
+        fire(I, tick, I->live_sl[i].pad, v);
+    }
+}
 static void emit_tick(inst_t *I, int tick) {
-    int bar = tick / BAR_TICKS, bt = tick % BAR_TICKS, i, j;
+    int bar = tick / BAR_TICKS, bt = tick % BAR_TICKS, i, act;
     for (i = 0; i < I->npend; ) {                       /* note-offs due now (or earlier) */
         if (I->pend[i].due <= tick) { push(I, 0x89, I->pend[i].note, 0); I->pend[i] = I->pend[--I->npend]; } else i++;
     }
     if (bar != I->cur_bar) latch_bar(I, bar);
+    act = (I->v[P_POS] == 4 && I->v[P_REPEAT] > 0);
+    if (!act) I->live_on = 0;
+    else if (!I->live_on) live_start(I, tick);
+    if (I->live_on) { live_play(I, tick); return; }     /* Live repeat replaces the groove while it is on */
     for (i = 0; i < I->nev; i++) {
         if (I->ev[i].tick != bt) continue;
-        int note = pad_note_sw(I, I->ev[i].pad), pad = I->ev[i].pad;
-        int len = (pad == 6 || pad == 11 || pad == 12 || pad == 16) ? 6 : 3;
-        for (j = 0; j < I->npend; j++) if (I->pend[j].note == note) {   /* retrigger: release first */
-            push(I, 0x89, note, 0); I->pend[j] = I->pend[--I->npend]; break;
-        }
-        if (I->npend >= NPEND) continue;
-        push(I, 0x99, note, I->ev[i].vel);
-        I->pend[I->npend].note = note; I->pend[I->npend].due = tick + len; I->npend++;
+        fire(I, tick, I->ev[i].pad, I->ev[i].vel);
+        hist_add(I, tick, I->ev[i].pad, I->ev[i].vel);
     }
 }
 
@@ -376,7 +415,7 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
         beat = I->free_beat;
     } else I->free_beat = 0;
     if (beat < 0.0) {                                   /* transport stopped */
-        flush_pending(I); I->last_tick = -2; I->cur_bar = -1;
+        flush_pending(I); I->last_tick = -2; I->cur_bar = -1; I->live_on = 0; I->hist_n = 0;
     } else {
         int tp = (int)floor(beat * TPB + 1e-6);
         if (I->last_tick == -2 || tp < I->last_tick) I->last_tick = tp - 1;   /* start / loop jump: resync */

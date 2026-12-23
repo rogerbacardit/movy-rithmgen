@@ -192,6 +192,33 @@ int main(int argc, char **argv) {
       CHECK(strncmp(pb + 4, "7D", 2) != 0, "with Swap the snare leaves pad 3");
       CHECK(strncmp(pb + 36, "7D", 2) == 0, "with Swap the snare lights pad 19 (note 54), got %.2s", pb + 36);
       CHECK(strncmp(pb, "7F", 2) == 0, "kick never moves"); sp("swap", "Off"); }
+    /* Live repeat: switched on at bar 1, it repeats the slice that just played; switched off, the groove returns */
+    {
+        int j, bad = 0, firstv = -1, lastv = 127, ons48 = 0, hit36 = 0, n0 = -1; unsigned mask0 = 0, mask1 = 0;
+        sp("style", "french_touch"); sp("layers", "16"); sp("density", "50"); sp("variation", "0"); sp("triplet", "0");
+        sp("repeat", "0"); sp("pos", "Live"); sp("rate", "1/8"); sp("decay", "20");
+        NR = 0; memset(onstate, 0, sizeof onstate);
+        run(0.0, 1);                                   /* bar 0 plays normally */
+        sp("repeat", "100");
+        run(4.0, 1);                                   /* bar 1: Live repeat from its first tick */
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 42) mask0 |= 1u << (R[j].note % 32);
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { mask1 |= 1u << (R[j].note % 32); ons48++; }
+        CHECK(ons48 > 0 && mask1 == mask0, "Live repeat starts at once with the slice that just played (%u vs %u)", mask1, mask0);
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick >= 48 && R[j].tick < 90) {          /* every note-on has the same note 6 ticks later */
+            int k, found = 0; for (k = 0; k < NR; k++) if (R[k].on && R[k].tick == R[j].tick + 6 && R[k].note == R[j].note) found = 1;
+            if (!found) bad++;
+        }
+        CHECK(bad == 0, "Live repeat is periodic (%d notes without a repeat)", bad);
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { n0 = R[j].note; break; }
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].note == n0 && R[j].tick >= 48 && R[j].tick < 96) { if (firstv < 0) firstv = R[j].vel; CHECK(R[j].vel <= lastv, "decay never gets louder"); lastv = R[j].vel; }
+        CHECK(firstv > 0 && lastv < firstv, "repeats get softer (%d -> %d)", firstv, lastv);
+        sp("repeat", "0");
+        run(8.0, 1);                                   /* bar 2: groove back, kick on the one */
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 96 && R[j].note == 36) hit36 = 1;
+        CHECK(hit36, "after Live repeat the groove returns");
+        g_beat = -1.0; { uint8_t o[16][3]; int l[16], k, nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0; }
+        sp("pos", "End");
+    }
     /* Beat Repeat params */
     CHECK(atoi(gp("repeat")) == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");
     sp("rate", "1/16T"); CHECK(strcmp(gp("rate"), "1/16T") == 0, "rate set by text"); sp("rate", "1/8");

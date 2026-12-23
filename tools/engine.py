@@ -225,7 +225,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
 def _beat_repeat(events, seed, bar_index, chance, rate, gate, pos, decay):
     """Beat Repeat: with probability `chance` a zone of the bar (gate length, placed at Start/Mid/End/Random)
     keeps only its first slice (rate length) and repeats it, each repeat softer by `decay`."""
-    if chance <= 0.0:
+    if chance <= 0.0 or pos >= 4:     # pos 4 = Live: handled in real time by the C DSP
         return events
     rng = Rng(f"{seed}:{bar_index}:rep")
     r1 = rng.random()

@@ -477,7 +477,8 @@
         "Start",
         "Mid",
         "End",
-        "Random"
+        "Random",
+        "Live"
       ],
       "default": "End",
       "note": "where the repeat zone sits in the bar"
