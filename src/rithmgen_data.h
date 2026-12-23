@@ -36,7 +36,7 @@ static const rg_figure_t RG_FIGURES[RG_NFIG] = {
 };
 
 /* index 1..16 = P1..P16; index 0 unused */
-static const int RG_PAD_NOTE[17] = {0, 36, 38, 39, 37, 42, 46, 70, 41, 45, 48, 49, 51, 56, 76, 54, 35};
+static const int RG_PAD_NOTE[17] = {0, 36, 38, 39, 37, 42, 46, 44, 43, 45, 47, 49, 51, 48, 40, 50, 41};
 static const int RG_PAD_MOTION[17] = {0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0};
 
 typedef struct { int n; int fig[RG_MAXFIG]; double w[RG_MAXFIG]; } rg_beat_t;

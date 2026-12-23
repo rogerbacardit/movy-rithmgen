@@ -25,8 +25,9 @@ class Rng:
 
 TICKS_PER_BEAT = 12
 BAR_TICKS = 48
-SWAP_OFFSET = 16
-SWAP_EXEMPT = ("P1", "P16")
+# Swap: sounds trade pads in pairs inside the 16-pad kit (36-51); kick 36 and sub 41 stay.
+SWAP_PAIRS = ((37, 39), (38, 40), (42, 44), (43, 47), (45, 48), (46, 51), (49, 50))
+SWAP_NOTE = {a: b for x, y in SWAP_PAIRS for a, b in ((x, y), (y, x))}
 DEFAULT_INVARIANTS = {"kick_downbeat": True, "backbeat": True,
                       "accent_early": False, "max_kick": 6}
 ACCENT_PADS_NO_EARLY = ("P4", "P8", "P9", "P10", "P11", "P12", "P13", "P14")
@@ -242,8 +243,8 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
     events = []
     for pad, ts in ticks.items():
         note = figures["pads"][pad]["note"]
-        if swap and pad not in SWAP_EXEMPT:
-            note += SWAP_OFFSET
+        if swap:
+            note = SWAP_NOTE.get(note, note)
         for t in ts:
             pv = preset.get("pad_velocity", {}).get(pad, {})
             cls = "beat" if t % 12 == 0 else "off" if t % 12 == 6 else "sixteenth" if t % 3 == 0 else "other"

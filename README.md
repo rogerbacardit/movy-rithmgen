@@ -20,7 +20,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar), or **Live**: the moment Repeat goes above 0 it loops what just played, right now, until Repeat goes back to 0 (Gate is ignored) |
 | Decay | each repeat is this percent softer than the previous one |
 | Regen | trigger icon: new seed = new groove (needs Variation above 0 to differ); the seed shows in the status text |
-| Swap | Off/On: same pattern on the second pad bank (everything except kick and sub moves 16 notes up) |
+| Swap | Off/On: same pattern with other sounds of the kit (pads trade places in pairs, kick and sub stay) |
 | Play | generator On/Off. Capturing the beat in Movy turns it Off, so the clip does not double it; turn it On to generate again. While Off, pads light as their sound plays and the step buttons show the clip |
 | Follow | On: **you write the kick (36) and snare (38)**, in the clip steps or on the pads, and RithmGen generates everything else around them. See below |
 | Triplet mix | tresillos on the motion pads (hats, shaker, tambourine) |
@@ -83,11 +83,11 @@ Suggested BPM is only displayed; Move's tempo is never changed. The later 24 sty
 
 ## Swap (page 2)
 
-Same pattern, different pads: every sound except kick and sub moves 16 notes up to the second pad bank (snare 38 to 54, hats 42 to 58...), so you can play the original pads against the generated groove. **Needs a kit with sounds on notes 52-67**: Move's stock kits stop at 51, so with Swap On only the kick is left. Pad colours follow.
+Same pattern, other sounds: pads trade places in pairs inside the kit, kick and sub stay. Snare 38 <-> 40, rim 37 <-> clap 39, closed hat 42 <-> shaker 44, low tom 43 <-> hi tom 47, mid tom 45 <-> cowbell 48, open hat 46 <-> ride 51, crash 49 <-> tambourine 50. Pad colours follow.
 
 ## Drum map
 
-P1 Kick 36, P2 Snare 38, P3 Clap 39, P4 Rim 37, P5 Closed HH 42, P6 Open HH 46, P7 Shaker 70, P8-P10 Toms 41/45/48, P11 Crash 49, P12 Ride 51, P13 Cowbell 56 (36% per bar), P14 Woodblock 76, P15 Tambourine 54, P16 Sub 808 35. See [data/figures.json](data/figures.json).
+All 16 sounds sit on notes 36-51, the 16 pads of Move's stock kits, each where most of those kits keep the closest sound: P1 Kick 36, P2 Snare 38, P3 Clap 39, P4 Rim 37, P5 Closed HH 42, P6 Open HH 46, P7 Shaker 44, P8-P10 Toms 43/45/47, P11 Crash 49, P12 Ride 51, P13 Cowbell 48, P14 Woodblock 40, P15 Tambourine 50, P16 Sub 808 41. See [data/figures.json](data/figures.json).
 
 ## Repository layout
 
@@ -113,7 +113,7 @@ make arm      # needs aarch64-linux-gnu-gcc; builds build/stage/rithmgen/
 scp -r build/stage/rithmgen ableton@move.local:/data/UserData/schwung/modules/midi_fx/
 ```
 
-Restart the Move, then add RithmGen as a MIDI FX on a drum track. It follows Move's transport and plays on MIDI channel 10 (notes 35-76).
+Restart the Move, then add RithmGen as a MIDI FX on a drum track. It follows Move's transport and plays on MIDI channel 10 (notes 36-51).
 
 ## Try the engine
 

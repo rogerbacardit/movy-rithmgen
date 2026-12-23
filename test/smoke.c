@@ -34,6 +34,7 @@ static void run(double b0, int bars) {
             int on = (o[i][0] == 0x99 && o[i][2]);
             CHECK(on || o[i][0] == 0x89, "unexpected status %02X", o[i][0]);
             if (NR < 20000) { R[NR].tick = (int)(b * 12 + 1e-6); R[NR].note = o[i][1]; R[NR].vel = o[i][2]; R[NR].on = on; NR++; }
+            CHECK(o[i][1] >= 36 && o[i][1] <= 51, "note %d is outside a 16-pad kit", o[i][1]);
             if (on) { CHECK(onstate[o[i][1]] == 0, "double note-on %d", o[i][1]); onstate[o[i][1]] = 1; }
             else { CHECK(onstate[o[i][1]] == 1, "stray note-off %d", o[i][1]); onstate[o[i][1]] = 0; }
         }
@@ -51,7 +52,7 @@ static int parse_events(const char *s, int tick0, int *t, int *pad, int *vel) {
     }
     return n;
 }
-static int pad_note[17] = {0, 36, 38, 39, 37, 42, 46, 70, 41, 45, 48, 49, 51, 56, 76, 54, 35};
+static int pad_note[17] = {0, 36, 38, 39, 37, 42, 46, 44, 43, 45, 47, 49, 51, 48, 40, 50, 41};
 
 int main(int argc, char **argv) {
     static host_api_v1_t host; FILE *f; static char line[16384]; int gl = 0, gfail = 0;
@@ -201,7 +202,7 @@ int main(int argc, char **argv) {
       sp("swap", "On"); CHECK(strcmp(gp("swap"), "On") == 0, "swap reads On");
       A->get_param(S, "pad_leds", pb, sizeof pb);
       CHECK(strncmp(pb + 4, "7D", 2) != 0, "with Swap the snare leaves pad 3");
-      CHECK(strncmp(pb + 36, "7D", 2) == 0, "with Swap the snare lights pad 19 (note 54), got %.2s", pb + 36);
+      CHECK(strncmp(pb + 8, "7D", 2) == 0, "with Swap the snare lights pad 5 (note 40), got %.2s", pb + 8);
       CHECK(strncmp(pb, "7F", 2) == 0, "kick never moves"); sp("swap", "Off"); }
     /* Live repeat: switched on at bar 1, it repeats the slice that just played; switched off, the groove returns */
     {
@@ -294,7 +295,7 @@ int main(int argc, char **argv) {
             for (b = r ? 0 : 4; b < bars; b++) {     /* the sub plays exactly the kick of THIS bar of the 4-bar phrase */
                 unsigned long long want = 0, got = 0;
                 for (q = ph[b % 4]; *q >= 0; q++) want |= 1ULL << *q;
-                for (j = 0; j < NR; j++) if (R[j].on && R[j].note == 35 && R[j].tick / 48 == b) got |= 1ULL << (R[j].tick % 48);
+                for (j = 0; j < NR; j++) if (R[j].on && R[j].note == 41 && R[j].tick / 48 == b) got |= 1ULL << (R[j].tick % 48);
                 CHECK(got == want, "play %d bar %d: sub %llx, kick %llx", r, b, got, want);
             }
             g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
@@ -306,7 +307,7 @@ int main(int argc, char **argv) {
             g_beat = i / 12.0 + 0.004;
             if (i % 48 == kt) A->process_midi(S, k, 3, o, l, 16);
             b = A->tick(S, 128, 44100, o, l, 16);
-            for (j = 0; j < b; j++) if (o[j][0] == 0x99 && o[j][1] == 35 && i >= 480) { R[NR].tick = i - 480; NR++; }
+            for (j = 0; j < b; j++) if (o[j][0] == 0x99 && o[j][1] == 41 && i >= 480) { R[NR].tick = i - 480; NR++; }
         }
         CHECK(NR == 2 && R[0].tick == 0 && R[1].tick == 54, "edit followed on the next bar (%d, %d)", NR, NR > 1 ? R[1].tick : -1);
         g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);

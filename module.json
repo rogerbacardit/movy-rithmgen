@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -473,7 +473,7 @@
         "On"
       ],
       "default": "Off",
-      "note": "second pad bank: every sound except kick/sub moves 16 notes up, same pattern"
+      "note": "same pattern, other sounds: pads trade places in pairs inside the 16-pad kit, kick and sub stay"
     },
     "repeat": {
       "type": "enum",

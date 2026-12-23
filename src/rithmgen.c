@@ -356,9 +356,10 @@ static void flush_pending(inst_t *I) {
     int i; for (i = 0; i < I->npend; i++) push(I, 0x89, I->pend[i].note, 0);
     I->npend = 0;
 }
-static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: every sound except kick/sub moves to the second pad bank (+16) */
+static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: sounds trade pads in pairs inside the 16-pad kit; kick 36 and sub 41 stay (engine.SWAP_PAIRS) */
+    static const uint8_t SW[16] = { 36, 39, 40, 37, 38, 41, 44, 47, 42, 48, 51, 43, 45, 50, 49, 46 };   /* notes 36-51 */
     int n = RG_PAD_NOTE[pad];
-    return (I->v[P_SWAP] && pad != 1 && pad != 16) ? n + 16 : n;
+    return (I->v[P_SWAP] && n >= 36 && n < 52) ? SW[n - 36] : n;
 }
 static void set_value(inst_t *I, int i, int val) {
     val = clampi(val, PRM[i].lo, PRM[i].hi);
@@ -667,7 +668,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             for (p = 1; p <= 16; p++) {                      /* reference pass: both banks show every instrument, dim */
                 int a = RG_PAD_NOTE[p] - 36, bnk = RG_PAD_NOTE[p] + 16 - 36;
                 if (a >= 0 && a < 32) col[a] = DIM[p];
-                if (p != 1 && p != 16 && bnk >= 0 && bnk < 32) col[bnk] = DIM[p];
+                if (bnk >= 0 && bnk < 32) col[bnk] = DIM[p];
             }
             for (p = 1; p <= 16; p++) {                      /* active pass: where the sound really is (Swap), bright if it plays this bar */
                 int v = pad_note_sw(I, p) - 36;
@@ -675,7 +676,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
             }
             if (!I->v[P_PLAY] || I->v[P_FOLLOW]) for (v = 0; v < 32; v++) if (I->hit[36 + v] > 0) {
                 int c = 120;                                 /* a sound outside the kit: white */
-                for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v || (p != 1 && p != 16 && RG_PAD_NOTE[p] + 16 == 36 + v)) { c = COL[p]; if (pad_note_sw(I, p) == 36 + v) break; }
+                for (p = 1; p <= 16; p++) if (RG_PAD_NOTE[p] == 36 + v || RG_PAD_NOTE[p] + 16 == 36 + v) { c = COL[p]; if (pad_note_sw(I, p) == 36 + v) break; }
                 col[v] = c;
             }
             for (v = 0; v < 32; v++) snprintf(buf + v * 2, 3, "%02X", col[v]);

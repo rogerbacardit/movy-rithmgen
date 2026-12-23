@@ -31,15 +31,15 @@
     "P4":  {"note": 37, "name": "Rim",           "role": "accent"},
     "P5":  {"note": 42, "name": "Closed HH",     "role": "motion"},
     "P6":  {"note": 46, "name": "Open HH",       "role": "motion"},
-    "P7":  {"note": 70, "name": "Shaker",        "role": "motion"},
-    "P8":  {"note": 41, "name": "Low Tom",       "role": "accent"},
+    "P7":  {"note": 44, "name": "Shaker",        "role": "motion"},
+    "P8":  {"note": 43, "name": "Low Tom",       "role": "accent"},
     "P9":  {"note": 45, "name": "Mid Tom",       "role": "accent"},
-    "P10": {"note": 48, "name": "Hi Tom",        "role": "accent"},
+    "P10": {"note": 47, "name": "Hi Tom",        "role": "accent"},
     "P11": {"note": 49, "name": "Crash",         "role": "accent"},
     "P12": {"note": 51, "name": "Ride",          "role": "accent"},
-    "P13": {"note": 56, "name": "Cowbell",       "role": "accent"},
-    "P14": {"note": 76, "name": "Woodblock",     "role": "accent"},
-    "P15": {"note": 54, "name": "Tambourine",    "role": "motion"},
-    "P16": {"note": 35, "name": "Sub 808",       "role": "anchor"}
+    "P13": {"note": 48, "name": "Cowbell",       "role": "accent"},
+    "P14": {"note": 40, "name": "Woodblock",     "role": "accent"},
+    "P15": {"note": 50, "name": "Tambourine",    "role": "motion"},
+    "P16": {"note": 41, "name": "Sub 808",       "role": "anchor"}
   }
 }

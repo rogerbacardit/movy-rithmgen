@@ -79,16 +79,16 @@ Source: `data/figures.json`. Roles: **anchor** (fixes the bar), **backbeat** (2 
 | P4 | 37 (C#1) | Rim | accent |
 | P5 | 42 (F#1) | Closed HH | motion |
 | P6 | 46 (A#1) | Open HH | motion |
-| P7 | 70 | Shaker | motion |
-| P8 | 41 | Low Tom | accent |
+| P7 | 44 | Shaker | motion |
+| P8 | 43 | Low Tom | accent |
 | P9 | 45 | Mid Tom | accent |
-| P10 | 48 | Hi Tom | accent |
+| P10 | 47 | Hi Tom | accent |
 | P11 | 49 | Crash | accent |
 | P12 | 51 | Ride | accent |
-| P13 | 56 (G#1) | Cowbell | accent, 36% probability |
-| P14 | 76 | Woodblock | accent |
-| P15 | 54 | Tambourine | motion |
-| P16 | 35 (B0) | Sub 808 | anchor |
+| P13 | 48 | Cowbell | accent, 36% probability |
+| P14 | 40 | Woodblock | accent |
+| P15 | 50 | Tambourine | motion |
+| P16 | 41 | Sub 808 | anchor |
 
 ---
 
@@ -255,7 +255,7 @@ Suggested BPM is only shown on screen. The module does **not** change Move's tem
 
 ### 8.4 Swap
 
-`generate_bar(..., swap=False)`. With `swap=True` every event's `note` moves to the second pad bank: `note + SWAP_OFFSET` (`SWAP_OFFSET = 16`) for all pads except P1 and P16 (kick and sub never swap). Ticks, pads, velocities and RNG usage are unchanged, so Swap changes the sound but never the pattern. Intended as a Move parameter that lets the snare (and every other pad) be played from another pad while the kick stays put.
+`generate_bar(..., swap=False)`. With `swap=True` the sounds trade pads in pairs inside the 16-pad kit (`SWAP_PAIRS`); kick and sub never move. Ticks, pads, velocities and RNG usage are unchanged, so Swap changes the sound but never the pattern. Intended as a Move parameter that lets the snare (and every other pad) be played from another pad while the kick stays put.
 
 ---
 

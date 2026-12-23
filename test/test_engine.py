@@ -138,8 +138,13 @@ class TestEngine(unittest.TestCase):
                         if x["pad"] in ("P1", "P16"):
                             self.assertEqual(x["note"], y["note"])
                         else:
-                            self.assertEqual(x["note"] + engine.SWAP_OFFSET, y["note"])
-        self.assertEqual(engine.SWAP_OFFSET, 16)
+                            self.assertNotEqual(x["note"], y["note"])
+                            self.assertEqual(engine.SWAP_NOTE[y["note"]], x["note"])
+
+    def test_every_pad_of_a_16_pad_kit_once(self):
+        notes = sorted(p["note"] for p in FIG["pads"].values())
+        self.assertEqual(notes, list(range(36, 52)))
+        self.assertEqual(sorted(engine.SWAP_NOTE.get(n, n) for n in notes), notes)
 
     def test_new_presets_sane(self):
         for pid in ("minimal", "full_bigbeat", "pop_rock_alt", "bossa_nova"):
