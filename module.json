@@ -442,11 +442,16 @@
       "note": "second pad bank: every sound except kick/sub moves 16 notes up, same pattern"
     },
     "repeat": {
-      "type": "int",
-      "min": 0,
-      "max": 100,
-      "default": 0,
-      "note": "Beat Repeat: chance that a bar gets a repeat zone"
+      "type": "enum",
+      "values": [
+        "Off",
+        "25%",
+        "50%",
+        "75%",
+        "100%"
+      ],
+      "default": "Off",
+      "note": "Beat Repeat: stepped chance that a bar gets a repeat zone (with Position Live: any step above Off switches the live repeat on)"
     },
     "rate": {
       "type": "enum",

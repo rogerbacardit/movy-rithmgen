@@ -196,10 +196,10 @@ int main(int argc, char **argv) {
     {
         int j, bad = 0, firstv = -1, lastv = 127, ons48 = 0, hit36 = 0, n0 = -1; unsigned mask0 = 0, mask1 = 0;
         sp("style", "french_touch"); sp("layers", "16"); sp("density", "50"); sp("variation", "0"); sp("triplet", "0");
-        sp("repeat", "0"); sp("pos", "Live"); sp("rate", "1/8"); sp("decay", "20");
+        sp("repeat", "Off"); sp("pos", "Live"); sp("rate", "1/8"); sp("decay", "20");
         NR = 0; memset(onstate, 0, sizeof onstate);
         run(0.0, 1);                                   /* bar 0 plays normally */
-        sp("repeat", "100");
+        sp("repeat", "100%");
         run(4.0, 1);                                   /* bar 1: Live repeat from its first tick */
         for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 42) mask0 |= 1u << (R[j].note % 32);
         for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { mask1 |= 1u << (R[j].note % 32); ons48++; }
@@ -212,7 +212,7 @@ int main(int argc, char **argv) {
         for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { n0 = R[j].note; break; }
         for (j = 0; j < NR; j++) if (R[j].on && R[j].note == n0 && R[j].tick >= 48 && R[j].tick < 96) { if (firstv < 0) firstv = R[j].vel; CHECK(R[j].vel <= lastv, "decay never gets louder"); lastv = R[j].vel; }
         CHECK(firstv > 0 && lastv < firstv, "repeats get softer (%d -> %d)", firstv, lastv);
-        sp("repeat", "0");
+        sp("repeat", "Off");
         run(8.0, 1);                                   /* bar 2: groove back, kick on the one */
         for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 96 && R[j].note == 36) hit36 = 1;
         CHECK(hit36, "after Live repeat the groove returns");
@@ -220,7 +220,7 @@ int main(int argc, char **argv) {
         sp("pos", "End");
     }
     /* Beat Repeat params */
-    CHECK(atoi(gp("repeat")) == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");
+    CHECK(strcmp(gp("repeat"), "Off") == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");
     sp("rate", "1/16T"); CHECK(strcmp(gp("rate"), "1/16T") == 0, "rate set by text"); sp("rate", "1/8");
     sp("pos", "Random"); CHECK(strcmp(gp("pos"), "Random") == 0, "pos set by text"); sp("pos", "End");
     CHECK(strstr(gp("chain_params"), "\"key\":\"repeat\"") && strstr(gp("chain_params"), "1/16T") && strstr(gp("chain_params"), "Random"), "chain_params lists the repeat params");
