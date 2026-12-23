@@ -14,7 +14,7 @@ It is **not random noise**. Each bar is split into four beat circles (T1 = 1/4 .
 | Variation | 0 = the fixed base groove; higher = other figures appear and every 4th bar gets a tom fill |
 | Style | 8 styles, each with its own defaults |
 | Layers | 1-16: how many instruments play, added one by one in the style's priority order (kick first) |
-| Repeat | Beat Repeat, stepped (Off, 25%, 50%, 75%, 100%): chance that a bar gets a repeat zone. With Position Live, any step above Off turns the live repeat on |
+| Repeat | Beat Repeat, stepped, 3 positions (Off, 50%, 100%): chance that a bar gets a repeat zone. With Position Live, any step above Off turns the live repeat on |
 | Rate | size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
 | Gate | length of the repeat zone: 1/2, 1, 2 or 4 beats |
 | Position | where the zone sits in the bar: Start, Mid, End or Random (changes every bar), or **Live**: the moment Repeat goes above 0 it loops what just played, right now, until Repeat goes back to 0 (Gate is ignored) |

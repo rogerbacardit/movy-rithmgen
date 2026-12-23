@@ -445,13 +445,11 @@
       "type": "enum",
       "values": [
         "Off",
-        "25%",
         "50%",
-        "75%",
         "100%"
       ],
       "default": "Off",
-      "note": "Beat Repeat: stepped chance that a bar gets a repeat zone (with Position Live: any step above Off switches the live repeat on)"
+      "note": "Beat Repeat: 3 steps, chance that a bar gets a repeat zone (with Position Live: 50% or 100% switches the live repeat on)"
     },
     "rate": {
       "type": "enum",

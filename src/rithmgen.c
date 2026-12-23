@@ -254,7 +254,7 @@ typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *cons
 static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
 static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
 static const char *const O_GATE[] = { "1/2", "1", "2", "4" };
-static const char *const O_REP[] = { "Off", "25%", "50%", "75%", "100%" };   /* stepped: each click is a clear change (chance = index * 25%) */
+static const char *const O_REP[] = { "Off", "50%", "100%" };   /* only 3 steps: the knob is fast, so each step must be easy to hit (chance = index * 50%) */
 static const char *const O_POS[] = { "Start", "Mid", "End", "Random", "Live" }, *const S_POS[] = { "STRT", "MID", "END", "RND", "LIVE" };
 static const prm_t PRM[NP] = {
     { "density",   "Density",    "DENS", 0, 100, 50 , 0, 0 },
@@ -264,7 +264,7 @@ static const prm_t PRM[NP] = {
     { "layers",    "Layers",     "LAYR", 1, 16, 16 , 0, 0 },
     { "regen",     "Regen",      "NEW",  0, 1, 0 , 0, 0 },
     { "swap",      "Swap",       "SWAP", 0, 1, 0, O_ONOFF, S_ONOFF },
-    { "repeat",    "Repeat",     "REP",  0, 4, 0, O_REP, O_REP },
+    { "repeat",    "Repeat",     "REP",  0, 2, 0, O_REP, O_REP },
     { "rate",      "Rate",       "RATE", 0, 4, 1, O_RATE, O_RATE },
     { "gate",      "Gate",       "GATE", 0, 3, 1, O_GATE, O_GATE },
     { "pos",       "Position",   "POS",  0, 4, 2, O_POS, S_POS },
@@ -327,7 +327,7 @@ static void set_value(inst_t *I, int i, int val) {
 static void latch_bar(inst_t *I, int bar) {
     I->l_pi = I->v[P_STYLE]; I->l_dens = I->v[P_DENS]; I->l_var = I->v[P_VAR]; I->l_trip = I->v[P_TRIP]; I->l_layers = I->v[P_LAYERS];
     I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar,
-                             I->v[P_REPEAT] * 0.25, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->ev);
+                             I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->ev);
     I->cur_bar = bar;
 }
 static void fire(inst_t *I, int tick, int pad, int vel) {
@@ -490,7 +490,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
             { n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
-                                    I->v[P_REPEAT] * 0.25, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, pv); e = pv; }
+                                    I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, pv); e = pv; }
         memset(stepmask, 0, sizeof stepmask);
         for (j = 0; j < n; j++) {                           /* tick -> step: 0,3,6,9 binary slots; triplet 4 -> step 1, 8 -> step 3 */
             int st = (e[j].tick % TPB + 1) / 3;
