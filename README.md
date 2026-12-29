@@ -32,7 +32,19 @@ It makes notes, not sound: put a drum kit after it on the track. The patterns ar
 - An empty clip stays silent. If you jump to one without stopping, the previous groove can last one more bar.
 - Clips of 1, 2 or 4 bars are recognised. In a 1-bar clip an edit is followed on the next bar; in longer clips, when that bar comes round again.
 - With a kick but no snare, no snare is added.
-- The 16 steps show your clip. Style, Density, Variation, Layers and Repeat act only on what RithmGen adds.
+- The 16 steps show your clip. Style, Density, Variation and Layers act only on what RithmGen adds. Beat Repeat takes your notes too.
+
+## Beat Repeat
+
+1. Set **Interval** to 1 Bar. On the last beat of each bar, the first 1/16 of that beat plays and then loops until the bar ends.
+2. Move **Offset** to change the beat it falls on and **Grid** to change how fast it rolls.
+3. **Hold one or more pads** and only those sounds repeat. The rest of the beat goes on.
+
+- It repeats what RithmGen generates and what the clip plays, so it also works after a Capture.
+- Each repeat lasts one beat, or two with Grid on 1/4. It never runs into the next bar: with 1/4, Offset 4 starts on beat 3.
+- Pads count from the moment the loop starts. Hold another one and it joins on the next pass; let go and the repeat still finishes.
+- A held pad always rolls, even if it had no hit in the slice.
+- Turning Interval Off stops it at once. The last hit rings out and the beat is back in its place.
 
 ## Controls
 
@@ -44,12 +56,10 @@ It makes notes, not sound: put a drum kit after it on the track. The patterns ar
 | VAR | Variation | 0 repeats the same bar. Higher brings other figures, tom fills every fourth bar and crashes |
 | STYL | Style | 32 styles. Each brings its own Density, Variation, Triplet and Layers, which you can then move |
 | LAYR | Layers | 1 to 16: how many sounds play, added in the style's order |
-| REP | Repeat | Beat Repeat: Off, in 50% of the bars, or in 100% |
-| RATE | Rate | Size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T |
-| GATE | Gate | How long the repeat lasts: 1/2, 1, 2 or 4 beats. Not used in Live |
-| POS | Position | Where the repeat falls: Start, Mid, End, Random or **Live** |
-
-With Position on **Live**, turning Repeat above Off loops what just played, right away, until you turn it Off.
+| INTV | Interval | Beat Repeat: how often it fires. **Off**, or every 1/2, 1, 2 or 4 bars |
+| OFFS | Offset | The beat it falls on, 1 to 4, in the last bar of the Interval. 4 is always right at the end. With Interval on 1/2, 1 is the same as 3 and 2 the same as 4 |
+| GRID | Grid | Length of the slice that is captured and looped: 1/4, 1/8, 1/16, 1/32, 1/64 |
+| GVAR | Grid variation | 0 keeps to the Grid. Up to 10, each pass is more likely to take another length; from 6, triplets too |
 
 ### Page 2
 
@@ -57,12 +67,12 @@ With Position on **Live**, turning Repeat above Off loops what just played, righ
 |---|---|---|
 | NEW | Regen | A new groove in the same style. Needs Variation above 0 |
 | SWAP | Swap | Same pattern, other sounds of the kit. Kick and sub stay |
-| DCY | Decay | How much softer each repeat gets |
 | TRIP | Triplet mix | Triplets on hats, shaker and tambourine |
-| PLAY | Play | Generator on or off. Capture turns it Off |
+| PLAY | Play | Generator on or off. Capture turns it Off, and Interval with it |
 | FLLW | Follow | Build the kit around your kick and snare |
+| USB | USB Out | Off, or 1 to 16: copy every note of the track to your computer over USB-C on that MIDI channel. In Ableton Live it arrives at `Ableton Move (Standalone Port)` |
 
-All controls act on the whole pattern, not on one pad. Changes are heard from the next bar.
+Changes are heard from the next bar, except Play and Beat Repeat, which act at once.
 
 ## Styles
 
@@ -143,6 +153,8 @@ To build it yourself you need `aarch64-linux-gnu-gcc`: `make arm` leaves the mod
 | A new clip already plays a beat | RithmGen is generating it live. Turn Play Off, or Follow On |
 | Everything sounds doubled | The clip already holds the captured beat and Play is On |
 | Regen changes nothing | Variation is 0 |
+| Beat Repeat does nothing | Interval is Off (Capture turns it off), or its turn has not come yet: with 4 Bars it fires once every four |
+| Holding a pad repeats the whole kit | Your Movy build does not tell modules which pads are held |
 | Capture finds nothing | It needs at least one full bar |
 | An update is not heard | Power the Move fully off and on |
 

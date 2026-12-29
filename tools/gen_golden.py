@@ -32,19 +32,6 @@ def main():
                                                          triplet_mix=tm, seed=seed, bar_index=bar)
                                 body = " ".join("%d:%s:%d" % (e["tick"], e["pad"][1:], e["velocity"]) for e in ev)
                                 lines.append("%s %d %d %d %s %s %s | %s" % (pid, seed, bar, layers, d, v, tm, body))
-    for pid in presets:                      # Beat Repeat: chance 1 forces it; every rate x gate x position, two decays
-        for seed in (1, 2) if full or pid in FIRST else (1,):
-            for bar in (0, 1):
-                for rate in range(5):
-                    for gate in range(4):
-                        for pos in range(4):
-                            for decay in (0.2, 0.5):
-                                ev = engine.generate_bar(presets[pid], fig, density=0.5, variation=0.5, layers=16,
-                                                         triplet_mix=0.0, seed=seed, bar_index=bar,
-                                                         repeat=1.0, rate=rate, gate=gate, pos=pos, decay=decay)
-                                body = " ".join("%d:%s:%d" % (e["tick"], e["pad"][1:], e["velocity"]) for e in ev)
-                                lines.append("%s %d %d %d %s %s %s %s %d %d %d %s | %s" % (
-                                    pid, seed, bar, 16, 0.5, 0.5, 0.0, 1.0, rate, gate, pos, decay, body))
     grooves = (((), ()), ((0, 24), (12, 36)), ((0, 6, 30), (12, 36, 45)), ((0, 12, 24, 36), ()), ((), (24,)),
                ((0, 9, 18, 27, 42), (12, 36)), ((0, 4, 8, 24), (15, 33)), (tuple(range(0, 48, 3)), (12, 36)))
     for pid in presets:                      # Follow: the user's kick and snare

@@ -13,6 +13,8 @@ static double g_beat = -1.0;
 static double fake_beat(void) { return g_beat; }
 static int g_nrep; static host_api_v1_t *host_ref;
 static int fake_send(const uint8_t *m, int len) { if (len == 4 && (m[0] == 8 || m[0] == 9) && m[1] >> 4 == m[0]) g_nrep++; return len; }
+static uint8_t X[4096][4]; static int NX;
+static int fake_ext(const uint8_t *m, int len) { if (len == 4 && NX < 4096) memcpy(X[NX++], m, 4); return len; }
 static char *gp(const char *k) { static char b[16384]; b[0] = 0; A->get_param(S, k, b, sizeof b); return b; }
 static void sp(const char *k, const char *v) { A->set_param(S, k, v); }
 
@@ -41,6 +43,7 @@ static void run(double b0, int bars) {
         b += bpb;
     }
 }
+static int count(int note, int from, int to) { int i, n = 0; for (i = 0; i < NR; i++) if (R[i].on && R[i].note == note && R[i].tick >= from && R[i].tick < to) n++; return n; }
 static int allclear(void) { int i; for (i = 0; i < 128; i++) if (onstate[i]) return 0; return 1; }
 
 static int parse_events(const char *s, int tick0, int *t, int *pad, int *vel) {
@@ -59,7 +62,7 @@ int main(int argc, char **argv) {
     if (argc < 2) return 2;
     void *h = dlopen(argv[1], RTLD_NOW); if (!h) { printf("dlopen: %s\n", dlerror()); return 1; }
     midi_fx_init_fn init = (midi_fx_init_fn)dlsym(h, MIDI_FX_INIT_SYMBOL);
-    host.get_beat_position = fake_beat; host.midi_send_internal = fake_send; host_ref = &host;
+    host.get_beat_position = fake_beat; host.midi_send_internal = fake_send; host.midi_send_external = fake_ext; host_ref = &host;
     A = init(&host); S = A->create_instance(".", NULL); CHECK(S != NULL, "create");
 
     /* (a) golden */
@@ -204,37 +207,46 @@ int main(int argc, char **argv) {
       CHECK(strncmp(pb + 4, "7D", 2) != 0, "with Swap the snare leaves pad 3");
       CHECK(strncmp(pb + 8, "7D", 2) == 0, "with Swap the snare lights pad 5 (note 40), got %.2s", pb + 8);
       CHECK(strncmp(pb, "7F", 2) == 0, "kick never moves"); sp("swap", "Off"); }
-    /* Live repeat: switched on at bar 1, it repeats the slice that just played; switched off, the groove returns */
+    /* Beat Repeat over the module: the loop itself is tested in beat_repeat_test.c */
     {
-        int j, bad = 0, firstv = -1, lastv = 127, ons48 = 0, hit36 = 0, n0 = -1; unsigned mask0 = 0, mask1 = 0;
+        int j, k, bad = 0, n = 0, other = 0, was = 0; uint8_t o[16][3]; int l[16]; const uint8_t on[3] = { 0x90, 36, 77 }, off[3] = { 0x80, 36, 0 };
         sp("style", "french_touch"); sp("layers", "16"); sp("density", "50"); sp("variation", "0"); sp("triplet", "0");
-        sp("repeat", "Off"); sp("pos", "Live"); sp("rate", "1/8"); sp("decay", "20");
-        NR = 0; memset(onstate, 0, sizeof onstate);
-        run(0.0, 1);                                   /* bar 0 plays normally */
-        sp("repeat", "100%");
-        run(4.0, 1);                                   /* bar 1: Live repeat from its first tick */
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 42) mask0 |= 1u << (R[j].note % 32);
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { mask1 |= 1u << (R[j].note % 32); ons48++; }
-        CHECK(ons48 > 0 && mask1 == mask0, "Live repeat starts at once with the slice that just played (%u vs %u)", mask1, mask0);
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick >= 48 && R[j].tick < 90) {          /* every note-on has the same note 6 ticks later */
-            int k, found = 0; for (k = 0; k < NR; k++) if (R[k].on && R[k].tick == R[j].tick + 6 && R[k].note == R[j].note) found = 1;
-            if (!found) bad++;
+        sp("offset", "Beat 4"); sp("grid", "1/32"); sp("grid_var", "0");
+        NR = 0; memset(onstate, 0, sizeof onstate); run(0.0, 1);
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick >= 36 && R[j].note != 36) was++;
+        sp("interval", "1 Bar"); NR = 0; run(4.0, 1);
+        CHECK((k = count(36, 48, 84)) == 3, "the first three beats are the groove's (%d kicks)", k);
+        CHECK((k = count(36, 84, 96)) == 8, "1/32: the last beat rolls 8 times (%d)", k);
+        sp("held_pads", "36"); NR = 0; run(8.0, 1);
+        CHECK((k = count(36, 132, 144)) == 8, "held kick: it rolls (%d)", k);
+        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick >= 132 && R[j].note != 36) other++;
+        CHECK(other == was, "held kick: the rest of the kit plays its groove (%d, was %d)", other, was);
+        sp("held_pads", "36,50"); NR = 0; run(12.0, 1); CHECK(count(50, 180, 192) >= 7 && count(36, 180, 192) == 8, "two held pads roll, also one the groove leaves out");
+        sp("held_pads", "-"); sp("interval", "Off"); NR = 0; run(16.0, 1);
+        CHECK((k = count(36, 192, 240)) == 4, "Off: the groove alone (%d kicks)", k);
+        g_beat = -1.0; for (j = 0; j < 4; j++) { n = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < n; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0; }
+        CHECK(allclear(), "no note left hanging");
+        /* the clip's notes go through it too, with the generator off: covered while it loops, their note-offs with them */
+        sp("play", "Off"); sp("interval", "1/2"); sp("offset", "Beat 1"); sp("grid", "1/16"); g_nrep = 0;
+        for (j = 0, n = 0; j < 4 * 96 * 4; j++) {          /* four bars, a kick on every 1/16, one step of the clock at a time */
+            int pass, t;
+            g_beat = j / 96.0 + 0.0001;
+            if (j % 24 == 0) { pass = A->process_midi(S, on, 3, o, l, 16); if (pass != (j % 192 < 24 || j % 192 >= 96)) bad++; was = pass; }
+            if (j % 24 == 12) { pass = A->process_midi(S, off, 3, o, l, 16); if (pass != was) bad++; }
+            t = A->tick(S, 128, 44100, o, l, 16);
+            for (k = 0; k < t; k++) if (o[k][0] == 0x99) { n++; if (o[k][1] != 36 || o[k][2] != 77 || j % 24 || j % 192 < 24 || j % 192 >= 96) bad++; }
         }
-        CHECK(bad == 0, "Live repeat is periodic (%d notes without a repeat)", bad);
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 48) { n0 = R[j].note; break; }
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].note == n0 && R[j].tick >= 48 && R[j].tick < 96) { if (firstv < 0) firstv = R[j].vel; CHECK(R[j].vel <= lastv, "decay never gets louder"); lastv = R[j].vel; }
-        CHECK(firstv > 0 && lastv < firstv, "repeats get softer (%d -> %d)", firstv, lastv);
-        sp("repeat", "Off");
-        run(8.0, 1);                                   /* bar 2: groove back, kick on the one */
-        for (j = 0; j < NR; j++) if (R[j].on && R[j].tick == 96 && R[j].note == 36) hit36 = 1;
-        CHECK(hit36, "after Live repeat the groove returns");
-        g_beat = -1.0; { uint8_t o[16][3]; int l[16], k, nn = A->tick(S, 128, 44100, o, l, 16); for (k = 0; k < nn; k++) if (o[k][0] == 0x89) onstate[o[k][1]] = 0; }
-        sp("pos", "End");
+        CHECK(!bad && n == 8 * 3, "clip notes: %d wrong, %d repeats", bad, n);
+        CHECK(g_nrep == 0, "with Play Off nothing is offered to Capture (%d)", g_nrep);
+        g_beat = -1.0; for (j = 0; j < 4; j++) A->tick(S, 128, 44100, o, l, 16);
+        memset(onstate, 0, sizeof onstate); sp("interval", "2 Bars"); sp("captured", "now");
+        CHECK(!strcmp(gp("interval"), "Off"), "after Capture the repeats are in the clip: Interval goes Off");
+        sp("play", "On"); sp("offset", "Beat 4");
     }
     /* Capture (Movy): every generated message is reported once, passthrough is not; "captured" hands over to the clip */
     {
         int j, n36 = 0, late = 0; uint8_t o[16][3]; int l[16], k, nn; const uint8_t in[3] = { 0x99, 40, 90 };
-        sp("play", "On"); sp("repeat", "Off");
+        sp("play", "On"); sp("interval", "Off");
         NR = 0; memset(onstate, 0, sizeof onstate); g_nrep = 0;
         run(0.0, 1);
         CHECK(NR > 0 && g_nrep == NR, "reported %d of %d", g_nrep, NR);
@@ -344,11 +356,40 @@ int main(int argc, char **argv) {
         g_beat = -1.0; A->tick(S, 128, 44100, o, l, 16);
         sp("follow", "Off"); memset(onstate, 0, sizeof onstate);
     }
-    /* Beat Repeat params */
-    CHECK(strcmp(gp("repeat"), "Off") == 0 && strcmp(gp("rate"), "1/8") == 0 && strcmp(gp("gate"), "1") == 0 && strcmp(gp("pos"), "End") == 0 && atoi(gp("decay")) == 20, "repeat defaults");
-    sp("rate", "1/16T"); CHECK(strcmp(gp("rate"), "1/16T") == 0, "rate set by text"); sp("rate", "1/8");
-    sp("pos", "Random"); CHECK(strcmp(gp("pos"), "Random") == 0, "pos set by text"); sp("pos", "End");
-    CHECK(strstr(gp("chain_params"), "\"key\":\"repeat\"") && strstr(gp("chain_params"), "1/16T") && strstr(gp("chain_params"), "Random"), "chain_params lists the repeat params");
+    /* USB: off by default; on, every note (generated or from the clip) leaves once, on the chosen channel, on cable 2 */
+    {
+        int j, bad = 0, ons = 0, offs = 0; uint8_t o[16][3]; int l[16]; const uint8_t in[3] = { 0x90, 40, 90 }, cc[3] = { 0xB0, 1, 5 };
+        CHECK(!strcmp(gp("usb"), "Off") && NX == 0, "USB starts Off and silent (%d)", NX);
+        sp("play", "On"); NR = 0; memset(onstate, 0, sizeof onstate); run(0.0, 1); CHECK(NR > 0 && NX == 0, "nothing leaves while Off");
+        sp("usb", "3"); CHECK(!strcmp(gp("usb"), "3") && strstr(gp("state"), "\"usb\":3"), "USB is saved");
+        g_beat = -1.0; for (j = 0; j < 4; j++) A->tick(S, 128, 44100, o, l, 16);
+        memset(onstate, 0, sizeof onstate); NR = NX = 0; run(4.0, 2);
+        CHECK(NR > 0 && NX == NR, "sent %d of %d", NX, NR);
+        for (j = 0; j < NX && j < NR; j++) if (X[j][0] != (R[j].on ? 0x29 : 0x28) || X[j][1] != (R[j].on ? 0x92 : 0x82) || X[j][2] != R[j].note || X[j][3] != R[j].vel) bad++;
+        CHECK(!bad, "%d packets differ from the note played", bad);
+        NX = 0; A->process_midi(S, in, 3, o, l, 16); A->process_midi(S, cc, 3, o, l, 16);
+        CHECK(NX == 1 && X[0][0] == 0x29 && X[0][1] == 0x92 && X[0][2] == 40 && X[0][3] == 90, "a clip note leaves on the same channel, a CC does not");
+        CHECK(o[0][0] == 0xB0, "the track still gets everything");
+        NX = 0; run(12.0, 1); g_beat = -1.0; for (j = 0; j < 4; j++) A->tick(S, 128, 44100, o, l, 16);
+        for (j = 0; j < NX; j++) if (X[j][0] == 0x29) ons++; else offs++;
+        CHECK(ons > 0 && ons <= offs, "stop releases every note (%d on, %d off)", ons, offs);
+        sp("usb", "Off"); NX = 0; A->tick(S, 128, 44100, o, l, 16);
+        CHECK(NX == 1 && X[0][0] == 0x2B && X[0][1] == 0xB2 && X[0][2] == 123, "All Notes Off on the channel left behind");
+        A->tick(S, 128, 44100, o, l, 16); A->process_midi(S, in, 3, o, l, 16); CHECK(NX == 1, "then silent");
+        sp("state", "{\"style\":0,\"usb\":5,\"seed\":2}"); CHECK(!strcmp(gp("usb"), "5"), "restored with the set");
+        sp("usb", "Off"); A->tick(S, 128, 44100, o, l, 16); sp("captured", "now"); memset(onstate, 0, sizeof onstate);
+    }
+    /* Beat Repeat params, and sets saved before 0.13 */
+    { void *was = S; S = A->create_instance(".", NULL);
+      CHECK(!strcmp(gp("interval"), "Off") && !strcmp(gp("offset"), "Beat 4") && !strcmp(gp("grid"), "1/16") && atoi(gp("grid_var")) == 0, "Beat Repeat defaults");
+      A->destroy_instance(S); S = was; }
+    sp("interval", "4 Bars"); sp("grid", "1/64"); sp("grid_var", "11"); sp("offset", "2");
+    CHECK(!strcmp(gp("interval"), "4 Bars") && !strcmp(gp("grid"), "1/64") && atoi(gp("grid_var")) == 10, "set by text, clamped");
+    CHECK(strstr(gp("state"), "\"interval\":4,\"offset\":2,\"grid\":4,\"grid_var\":10,"), "saved: %s", gp("state"));
+    sp("state", "{\"seed\":9}"); CHECK(!strcmp(gp("interval"), "4 Bars"), "an undo of one value leaves the rest");
+    sp("state", "{\"style\":0,\"repeat\":2,\"rate\":4,\"gate\":0,\"pos\":4,\"decay\":100,\"play\":1,\"seed\":3}");
+    CHECK(!strcmp(gp("interval"), "Off"), "an old set opens with Beat Repeat Off");
+    CHECK(strstr(gp("chain_params"), "\"key\":\"interval\"") && strstr(gp("chain_params"), "\"4BAR\"") && !strstr(gp("chain_params"), "decay"), "chain_params lists the new controls");
     A->destroy_instance(S);
     printf("%d checks, %d failures (golden lines %d, mismatches %d)\n", checks, fails, gl, gfail);
     return fails ? 1 : 0;

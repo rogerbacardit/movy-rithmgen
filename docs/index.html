@@ -95,16 +95,15 @@ a{color:var(--blue)}
 <tr><td>VAR</td><td>Variation. 0 repeats the same bar. Higher brings other figures, tom fills and crashes</td></tr>
 <tr><td>STYL</td><td>Style. Each one brings its own Density, Variation, Triplet and Layers</td></tr>
 <tr><td>LAYR</td><td>Layers, 1 to 16: how many sounds play, added in the style's order</td></tr>
-<tr><td>REP</td><td>Beat Repeat: Off, in half of the bars, or in all of them</td></tr>
-<tr><td>RATE</td><td>Size of the repeated slice: 1/4, 1/8, 1/8T, 1/16, 1/16T</td></tr>
-<tr><td>GATE</td><td>How long the repeat lasts: 1/2, 1, 2 or 4 beats</td></tr>
-<tr><td>POS</td><td>Where it falls: Start, Mid, End, Random, or Live, which loops what just played until you turn REP Off</td></tr>
+<tr><td>INTV</td><td>Beat Repeat: how often it fires. Off, or every 1/2, 1, 2 or 4 bars</td></tr>
+<tr><td>OFFS</td><td>The beat it falls on, 1 to 4, in the last bar of the Interval. 4 is right at the end</td></tr>
+<tr><td>GRID</td><td>Length of the slice that loops: 1/4, 1/8, 1/16, 1/32, 1/64. Hold pads to loop only those sounds</td></tr>
+<tr><td>GVAR</td><td>Grid variation, 0 to 10: how often a pass takes another length. From 6, triplets too</td></tr>
 </table></div>
 <div class="panel"><table>
 <tr><th>Page 2</th><th>What it does</th></tr>
 <tr><td>NEW</td><td>A new groove in the same style. Needs Variation above 0</td></tr>
 <tr><td>SWAP</td><td>Same pattern, other sounds of the kit. Kick and sub stay</td></tr>
-<tr><td>DCY</td><td>How much softer each repeat gets</td></tr>
 <tr><td>TRIP</td><td>Triplets on hats, shaker and tambourine</td></tr>
 <tr><td>PLAY</td><td>Generator on or off. Capture turns it off</td></tr>
 <tr><td>FLLW</td><td>Follow your kick and snare</td></tr>
@@ -158,7 +157,7 @@ a{color:var(--blue)}
 </pre>
 <p style="color:var(--dim)">Then power the Move fully off and on. Capture needs a Movy build that records notes made by a MIDI FX.</p>
 
-<footer>RithmGen 0.11.1 &middot; <a href="https://github.com/rogerbacardit/movy-rithmgen">Source and technical spec</a> &middot; MIT license</footer>
+<footer>RithmGen 0.13.1 &middot; <a href="https://github.com/rogerbacardit/movy-rithmgen">Source and technical spec</a> &middot; MIT license</footer>
 </main>
 </body>
 </html>

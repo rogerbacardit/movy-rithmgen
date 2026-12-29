@@ -8,13 +8,13 @@ How the engine works, for anyone changing it. To use the module, read the [READM
 
 ```
 transport position -> new bar -> generate the bar (figures, density, fills, rules)
-                   -> Beat Repeat -> emit note on/off, tick by tick
-notes coming in (clip, pads) -> passed through unchanged -> learned by Follow
+                                                       \
+notes coming in (clip, pads) -> learned by Follow ------> Beat Repeat -> note on/off, tick by tick
 ```
 
-- MIDI FX, API version 1. Notes go out on channel 10. Incoming MIDI always passes through.
+- MIDI FX, API version 1. Notes go out on channel 10. Incoming MIDI passes through, except the notes a Beat Repeat loop covers.
 - The position comes from `get_beat_position()`; a negative value means stopped, and pending notes are released.
-- A bar is fixed when it starts, so parameter changes apply from the next one. Live repeat and Play act at once.
+- A bar is fixed when it starts, so parameter changes apply from the next one. Beat Repeat and Play act at once.
 
 ## 2. Timing and figures
 
@@ -76,7 +76,7 @@ The order of the styles is the `params_spec.style.values` list in `module.json`.
 6. **Phrase.** With Variation above 0, bar 4 of every 4 can get a tom fill and bar 1 a crash.
 7. **Rules** (section 6), then the second part of Follow.
 8. **Hats.** The closed hat never shares a tick with the open hat.
-9. **Velocity**, then **Beat Repeat** (section 8).
+9. **Velocity.**
 
 Random numbers come from splitmix64 seeded with FNV-1a of a text key such as `seed:bar:pad:beat`, so a result depends only on its inputs. Regen adds one to the seed. The C build uses `-ffp-contract=off` to keep the arithmetic equal to Python's.
 
@@ -107,17 +107,24 @@ Rules win over weights: a figure that breaks one loses those hits.
 
 ## 8. Beat Repeat
 
-With the chance set by Repeat (0, 0.5 or 1), a zone of the bar keeps its first slice and repeats it, each time softer by Decay. Gate is the length of the zone, Rate the length of the slice, Position its place. If the slice is as long as the zone, or empty, nothing changes.
+`src/beat_repeat.h`, in C only and with no reference in Python, because it works in real time on any note, not on a generated bar. It knows nothing about the host, MIDI or the screen. Its clock runs at 96 ticks per beat: 1/64 is 6 ticks, and the engine's 12 per beat could not place it.
 
-**Live** works in real time in the C module only: when Repeat leaves Off, the last slice that sounded is looped until Repeat returns to Off.
+- **Trigger.** Once per Interval (192, 384, 768 or 1536 ticks), on the beat Offset names in its last bar. In the half-bar Interval beats 3 and 4 fold onto 1 and 2. A repeat always ends inside its cycle, so a two-beat one on beat 4 starts on beat 3.
+- **Capture.** The first pass is the groove itself, one Grid long. Everything played up to a 1/4 after the trigger is kept, also what the loop covers, so a pass longer than the first has its notes.
+- **Loop.** The slice repeats at its own velocity until one beat after the trigger, or two with Grid 1/4. The notes it takes are covered meanwhile; a covered note-on takes its note-off with it.
+- **Selection.** Read at the start of each looping pass from the held pads. None held at any pass means every sound.
+- **Empty slice.** A held pad with no hit in it repeats on the first tick of each pass, at the velocity it last had. With no selection, the last tick that sounded in the previous two beats stands in.
+- **Variation.** Each pass leaves the Grid with probability Variation / 10: to the next length either side up to 5, up to two lengths away and through triplets from 6. No pass is longer than half the repeat. The draw is seeded with the seed and the number of the cycle.
+- **Off** ends the loop on the same tick. Notes already sounding keep their normal note-off.
 
 ## 9. Host integration
 
-- **Capture (Movy).** Each generated message is reported with `midi_send_internal()`. When Movy writes the take it sets `captured` to `bar` or `now`, and Play turns Off at the next bar or at once. On hosts that offer `midi_inject_to_move` (plain Schwung) nothing is reported, because the note would sound twice.
+- **Capture (Movy).** Each generated message is reported with `midi_send_internal()`. When Movy writes the take it sets `captured` to `bar` or `now`, and Play and Interval turn Off at the next bar or at once. Beat Repeat notes are reported only while Play is On; with it Off, what sounds is already in the clip. On hosts that offer `midi_inject_to_move` (plain Schwung) nothing is reported, because the note would sound twice.
 - **LEDs.** `pad_leds` is 32 palette indices and `step_leds` 16, both in hex. An empty `step_leds` hands the steps back to Movy; that happens with Play Off or Follow On. `pad_layout: drums` needs the 32 levels `v01` to `v32` in `module.json`.
-- **State.** Saved as JSON with every parameter and the seed.
+- **Held pads (Movy).** A pad's note and the clip's arrive as the same three bytes. `held_pads_param` in `module.json` asks Movy to write the notes of the pads held to `held_pads` (`36,42`, or `-`). Without it nothing counts as held.
+- **State.** Saved as JSON with every parameter and the seed. A state from before 0.13 has `repeat` and no `interval`: it loads with Interval Off.
 
 ## 10. Tests
 
-- `tools/check.sh`: C against Python over the full grid for every style, the Python rules, and a host test of the built module (clock, stop, Capture, Follow, Live, LEDs). Also fails if a note leaves 36 to 51.
+- `tools/check.sh`: C against Python over the full grid for every style, the Python rules, Beat Repeat on its own (`test/beat_repeat_test.c`), and a host test of the built module (clock, stop, Capture, Follow, Beat Repeat, LEDs). Also fails if a note leaves 36 to 51.
 - `test/snapshot_legacy.json` pins the output of the first styles. Regenerate it only when a change of sound is intended.

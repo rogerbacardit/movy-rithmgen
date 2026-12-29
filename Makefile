@@ -11,6 +11,8 @@ test:
 	python3 tools/gen_header.py
 	@$(MAKE) -j2 test-c test-py
 test-c:
+	$(CC) $(CFLAGS) test/beat_repeat_test.c -o build/beat_repeat_test
+	./build/beat_repeat_test
 	python3 tools/gen_golden.py
 	$(CC) $(CFLAGS) -fPIC $(SHARED_FLAGS) src/rithmgen.c -o build/rithmgen-host.so -lm
 	$(CC) $(CFLAGS) -D_POSIX_C_SOURCE=200809L test/smoke.c -o build/smoke -ldl

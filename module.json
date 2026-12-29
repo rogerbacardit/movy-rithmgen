@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.11.1",
+  "version": "0.13.1",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -18,6 +18,7 @@
       "pad_leds_param": "pad_leds",
       "step_leds_param": "step_leds",
       "status_text_param": "status_text",
+      "held_pads_param": "held_pads",
       "levels": {
         "root": {
           "name": "RithmGen",
@@ -26,10 +27,10 @@
             "variation",
             "style",
             "layers",
-            "repeat",
-            "rate",
-            "gate",
-            "pos"
+            "interval",
+            "offset",
+            "grid",
+            "grid_var"
           ],
           "params": [
             {
@@ -49,20 +50,20 @@
               "label": "Layers"
             },
             {
-              "key": "repeat",
-              "label": "Repeat"
+              "key": "interval",
+              "label": "Interval"
             },
             {
-              "key": "rate",
-              "label": "Rate"
+              "key": "offset",
+              "label": "Offset"
             },
             {
-              "key": "gate",
-              "label": "Gate"
+              "key": "grid",
+              "label": "Grid"
             },
             {
-              "key": "pos",
-              "label": "Position"
+              "key": "grid_var",
+              "label": "Grid variation"
             },
             {
               "level": "page2",
@@ -363,10 +364,10 @@
           "knobs": [
             "regen",
             "swap",
-            "decay",
             "triplet",
             "play",
-            "follow"
+            "follow",
+            "usb"
           ],
           "params": [
             {
@@ -376,10 +377,6 @@
             {
               "key": "swap",
               "label": "Swap"
-            },
-            {
-              "key": "decay",
-              "label": "Decay"
             },
             {
               "key": "triplet",
@@ -392,6 +389,10 @@
             {
               "key": "follow",
               "label": "Follow"
+            },
+            {
+              "key": "usb",
+              "label": "USB Out"
             }
           ]
         }
@@ -475,57 +476,47 @@
       "default": "Off",
       "note": "same pattern, other sounds: pads trade places in pairs inside the 16-pad kit, kick and sub stay"
     },
-    "repeat": {
+    "interval": {
       "type": "enum",
       "values": [
         "Off",
-        "50%",
-        "100%"
+        "1/2",
+        "1 Bar",
+        "2 Bars",
+        "4 Bars"
       ],
       "default": "Off",
-      "note": "Beat Repeat: 3 steps, chance that a bar gets a repeat zone (with Position Live: 50% or 100% switches the live repeat on)"
+      "note": "Beat Repeat: how often it fires. Off = the groove passes untouched"
     },
-    "rate": {
+    "offset": {
+      "type": "enum",
+      "values": [
+        "Beat 1",
+        "Beat 2",
+        "Beat 3",
+        "Beat 4"
+      ],
+      "default": "Beat 4",
+      "note": "the beat it fires on, in the last bar of the Interval (Beat 4 = right at the end)"
+    },
+    "grid": {
       "type": "enum",
       "values": [
         "1/4",
         "1/8",
-        "1/8T",
         "1/16",
-        "1/16T"
+        "1/32",
+        "1/64"
       ],
-      "default": "1/8",
-      "note": "size of the repeated slice"
+      "default": "1/16",
+      "note": "length of the slice that is captured and looped"
     },
-    "gate": {
-      "type": "enum",
-      "values": [
-        "1/2",
-        "1",
-        "2",
-        "4"
-      ],
-      "default": "1",
-      "note": "length of the repeat zone in beats"
-    },
-    "pos": {
-      "type": "enum",
-      "values": [
-        "Start",
-        "Mid",
-        "End",
-        "Random",
-        "Live"
-      ],
-      "default": "End",
-      "note": "where the repeat zone sits in the bar"
-    },
-    "decay": {
+    "grid_var": {
       "type": "int",
       "min": 0,
-      "max": 100,
-      "default": 20,
-      "note": "each repeat is this percent softer than the previous one"
+      "max": 10,
+      "default": 0,
+      "note": "how often a pass leaves the Grid for another musical length; from 6 also triplets"
     },
     "play": {
       "type": "enum",
@@ -544,6 +535,30 @@
       ],
       "default": "Off",
       "note": "the kick (36) and snare (38) in the clip are yours; everything else is generated around them"
+    },
+    "usb": {
+      "type": "enum",
+      "values": [
+        "Off",
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "15",
+        "16"
+      ],
+      "default": "Off",
+      "note": "copy every note of the track, generated or from the clip, to the computer over USB-C on this MIDI channel"
     }
   }
 }

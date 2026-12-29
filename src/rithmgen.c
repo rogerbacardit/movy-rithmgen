@@ -11,9 +11,11 @@
 #include "host/midi_fx_api_v1.h"
 #include "host/plugin_api_v1.h"
 #include "rithmgen_data.h"
+#include "beat_repeat.h"
 
 #define TPB 12
 #define BAR_TICKS 48
+#define SUB (BR_PPQ / TPB)      /* the clock runs at 96 per beat, for the short grids of Beat Repeat; the groove uses every 8th */
 #define MAX_EV 256
 #define QN 256
 #define NPEND 128
@@ -65,52 +67,6 @@ static uint64_t fig_mask(int fid, int beat) {
 static int strength(int t) { return t % 12 == 0 ? 3 : (t % 6 == 0 ? 2 : (t % 3 == 0 ? 1 : 0)); }
 static int popc(uint64_t m) { int n = 0; while (m) { n += (int)(m & 1); m >>= 1; } return n; }
 
-/* Beat Repeat: with probability `chance` a zone of the bar (gate length, placed at Start/Mid/End/Random) keeps only its
- * first slice (rate length) and repeats it, each repeat softer by `decay`. Mirrors engine._beat_repeat. */
-static const int REP_RATE_T[5] = { 12, 6, 4, 3, 2 };     /* 1/4, 1/8, 1/8T, 1/16, 1/16T */
-static const int REP_GATE_T[4] = { 6, 12, 24, 48 };      /* 1/2 beat, 1, 2, 4 beats */
-static int pad_rank(int pad) {                            /* order of the strings "P1".."P16" */
-    static const int order[16] = { 1, 10, 11, 12, 13, 14, 15, 16, 2, 3, 4, 5, 6, 7, 8, 9 }; int i;
-    for (i = 0; i < 16; i++) if (order[i] == pad) return i;
-    return 99;
-}
-static int beat_repeat(rg_ev_t *ev, int n, int seed, int bar, double chance, int rate, int gate, int pos, double decay) {
-    rg_rng_t rng; char key[64]; double r1, r2, f = 1.0; int L, G, zs, ze, ns = 0, m = 0, i, k;
-    rg_ev_t sl[MAX_EV], out[MAX_EV];
-    if (chance <= 0.0 || pos >= 4) return n;           /* pos 4 = Live: handled in real time by emit_tick */
-    snprintf(key, sizeof key, "%d:%d:rep", seed, bar); rng_init(&rng, key);
-    r1 = rng_random(&rng); r2 = rng_random(&rng);
-    if (r1 >= chance) return n;
-    L = REP_RATE_T[rate]; G = REP_GATE_T[gate];
-    if (pos == 0) zs = 0;
-    else if (pos == 1) zs = ((BAR_TICKS - G) / 2) / 12 * 12;
-    else if (pos == 2) zs = BAR_TICKS - G;
-    else { zs = (int)(r2 * 4) * 12; if (zs + G > BAR_TICKS) zs = BAR_TICKS - G; }
-    ze = zs + G;
-    if (L >= G) return n;
-    for (i = 0; i < n; i++) {
-        if (ev[i].tick >= zs && ev[i].tick < zs + L) sl[ns++] = ev[i];
-        if (!(ev[i].tick >= zs + L && ev[i].tick < ze)) out[m++] = ev[i];
-    }
-    if (!ns) return n;
-    for (k = 1; zs + k * L < ze; k++) {
-        f *= (1.0 - decay);
-        for (i = 0; i < ns; i++) {
-            int t = sl[i].tick + k * L, v;
-            if (t >= ze || m >= MAX_EV) continue;
-            v = (int)((double)sl[i].vel * f); if (v < 1) v = 1; if (v > 127) v = 127;
-            out[m].tick = t; out[m].pad = sl[i].pad; out[m].vel = v; m++;
-        }
-    }
-    for (i = 1; i < m; i++) {                              /* insertion sort by (tick, pad string order) */
-        rg_ev_t x = out[i]; int j = i - 1;
-        while (j >= 0 && (out[j].tick > x.tick || (out[j].tick == x.tick && pad_rank(out[j].pad) > pad_rank(x.pad)))) { out[j + 1] = out[j]; j--; }
-        out[j + 1] = x;
-    }
-    memcpy(ev, out, (size_t)m * sizeof(rg_ev_t));
-    return m;
-}
-
 /* Follow: a hit on a busy tick moves to the first free slot of its beat, or drops out if there is none. */
 static uint64_t to_gaps(uint64_t ts, uint64_t busy, const int order[3]) {
     uint64_t out = ts & ~busy; int t, o;
@@ -126,8 +82,7 @@ static uint64_t to_gaps(uint64_t ts, uint64_t busy, const int order[3]) {
  * are never generated, the rest adapts.
  * Reproduces engine.generate_bar. Returns number of events (sorted by tick, then pad string). */
 static int rg_generate_bar(int pi, double density, double variation, int layers, double triplet,
-                           int seed, int bar_index, double rep_chance, int rep_rate, int rep_gate, int rep_pos, double rep_decay,
-                           const uint64_t *fol, rg_ev_t ev_out[]) {
+                           int seed, int bar_index, const uint64_t *fol, rg_ev_t ev_out[]) {
     const uint64_t fk = fol ? fol[0] : 0, fs = fol ? fol[1] : 0, onbeat = 1ULL | 1ULL << 12 | 1ULL << 24 | 1ULL << 36;
     const uint64_t clap = (fs & onbeat) ? (fs & onbeat) : fs;     /* claps back the main snare hits, not the ghosts */
     const rg_preset_t *P = &RG_PRESETS[pi];
@@ -278,17 +233,17 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         if (v > 127) { v = 127; }
         if (n < MAX_EV) { ev_out[n].tick = t; ev_out[n].pad = pad; ev_out[n].vel = v; n++; }
     }
-    return beat_repeat(ev_out, n, seed, bar_index, rep_chance, rep_rate, rep_gate, rep_pos, rep_decay);
+    return n;
 }
 
 /* ---------- parameters ---------- */
-enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_FOLLOW, P_BPM, NP };
+enum { P_DENS, P_VAR, P_TRIP, P_STYLE, P_LAYERS, P_REGEN, P_SWAP, P_INTERVAL, P_OFFSET, P_GRID, P_GRIDVAR, P_PLAY, P_FOLLOW, P_USB, P_BPM, NP };
 typedef struct { const char *key, *name, *tag; int lo, hi, def; const char *const *opts, *const *sopts; } prm_t;
 static const char *const O_ONOFF[] = { "Off", "On" }, *const S_ONOFF[] = { "OFF", "ON" };
-static const char *const O_RATE[] = { "1/4", "1/8", "1/8T", "1/16", "1/16T" };
-static const char *const O_GATE[] = { "1/2", "1", "2", "4" };
-static const char *const O_REP[] = { "Off", "50%", "100%" };   /* only 3 steps: the knob is fast, so each step must be easy to hit (chance = index * 50%) */
-static const char *const O_POS[] = { "Start", "Mid", "End", "Random", "Live" }, *const S_POS[] = { "STRT", "MID", "END", "RND", "LIVE" };
+static const char *const O_INTV[] = { "Off", "1/2", "1 Bar", "2 Bars", "4 Bars" }, *const S_INTV[] = { "OFF", "1/2", "1BAR", "2BAR", "4BAR" };
+static const char *const O_OFFS[] = { "Beat 1", "Beat 2", "Beat 3", "Beat 4" }, *const S_OFFS[] = { "1", "2", "3", "4" };
+static const char *const O_GRID[] = { "1/4", "1/8", "1/16", "1/32", "1/64" };
+static const char *const O_USB[] = { "Off", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };   /* index = channel */
 static const prm_t PRM[NP] = {
     { "density",   "Density",    "DENS", 0, 100, 50 , 0, 0 },
     { "variation", "Variation",  "VAR",  0, 100, 30 , 0, 0 },
@@ -297,17 +252,17 @@ static const prm_t PRM[NP] = {
     { "layers",    "Layers",     "LAYR", 1, 16, 16 , 0, 0 },
     { "regen",     "Regen",      "NEW",  0, 1, 0 , 0, 0 },
     { "swap",      "Swap",       "SWAP", 0, 1, 0, O_ONOFF, S_ONOFF },
-    { "repeat",    "Repeat",     "REP",  0, 2, 0, O_REP, O_REP },
-    { "rate",      "Rate",       "RATE", 0, 4, 1, O_RATE, O_RATE },
-    { "gate",      "Gate",       "GATE", 0, 3, 1, O_GATE, O_GATE },
-    { "pos",       "Position",   "POS",  0, 4, 2, O_POS, S_POS },
-    { "decay",     "Decay",      "DCY",  0, 100, 20 , 0, 0 },
+    { "interval",  "Interval",   "INTV", 0, 4, 0, O_INTV, S_INTV },
+    { "offset",    "Offset",     "OFFS", 0, 3, 3, O_OFFS, S_OFFS },      /* of the last bar of the Interval */
+    { "grid",      "Grid",       "GRID", 0, 4, 2, O_GRID, O_GRID },
+    { "grid_var",  "Grid variation", "GVAR", 0, 10, 0 , 0, 0 },
     { "play",      "Play",       "PLAY", 0, 1, 1, O_ONOFF, S_ONOFF },
     { "follow",    "Follow",     "FLLW", 0, 1, 0, O_ONOFF, S_ONOFF },
+    { "usb",       "USB Out",    "USB",  0, 16, 0, O_USB, O_USB },
     { "bpm_hint",  "BPM hint",   "BPM",  40, 220, 120 , 0, 0 },
 };
 
-typedef struct { int note, due; } pend_t;
+typedef struct { int note, due, rep; } pend_t;       /* due in 96ths of a beat; rep = its note-on was reported to Capture */
 #define NHEARD 16
 #define NO_BAR (-1000)
 /* What the user played in a transport bar: ticks of the kick (36), the snare (38) and the pads where many kits keep their
@@ -318,15 +273,16 @@ typedef struct {
     int seed;
     rg_ev_t ev[MAX_EV]; int nev; int cur_bar;
     int l_pi, l_dens, l_var, l_trip, l_layers;       /* latched at bar start */
-    int last_tick;                                   /* -2 = invalid / stopped */
+    int last_tick, last_sub;                         /* -2 = invalid / stopped; the same moment in 96ths of a beat */
     double free_beat;
     pend_t pend[NPEND]; int npend;
-    uint8_t q[QN][3]; int qh, qt;
-    rg_ev_t hist[128]; int hist_n;                   /* recently played events (absolute ticks), for Live repeat */
-    int live_on, live_t0, live_L, live_ns; double live_f; rg_ev_t live_sl[MAX_EV];   /* Live repeat: captured slice (tick = offset in slice) */
+    uint8_t q[QN][4]; int qh, qt;                    /* 4th byte: report it to Capture */
+    br_t br;                                         /* Beat Repeat (beat_repeat.h), over the generated notes and the clip's */
+    uint8_t gone[128];                               /* note-ons from the clip that the loop covered: their note-off goes too */
     int off_at_bar;                                  /* captured: the clip takes over on the next bar */
     int hit[128];                                    /* notes passing through (clip or pads): frames their pad stays lit */
     heard_t heard[NHEARD]; uint64_t fol[3]; int fol_any, fol_go;          /* Follow: what was heard, and what this bar adapts to */
+    int usb;                                         /* channel the notes go out on over USB, 0 = off (follows P_USB in tick) */
     unsigned st_seq; char st[40];
 } inst_t;
 
@@ -343,17 +299,13 @@ static void update_status(inst_t *I) {
     snprintf(I->st, sizeof I->st, "%s %dBPM L%d #%d", RG_PRESETS[I->v[P_STYLE]].shortn, RG_PRESETS[I->v[P_STYLE]].bpm, I->v[P_LAYERS], I->seed);
     I->st_seq++;
 }
-static void push(inst_t *I, int st, int d1, int d2) {
-    int nx = (I->qt + 1) % QN; if (nx == I->qh) return;
-    I->q[I->qt][0] = (uint8_t)st; I->q[I->qt][1] = (uint8_t)d1; I->q[I->qt][2] = (uint8_t)d2; I->qt = nx;
-}
-static int drain(inst_t *I, uint8_t out[][3], int lens[], int max) {
-    int n = 0;
-    while (I->qh != I->qt && n < max) { memcpy(out[n], I->q[I->qh], 3); lens[n] = 3; n++; I->qh = (I->qh + 1) % QN; }
-    return n;
+static void push(inst_t *I, int st, int d1, int d2, int rep) {
+    int nx = (I->qt + 1) % QN; uint8_t *m = I->q[I->qt];
+    if (nx == I->qh) return;
+    m[0] = (uint8_t)st; m[1] = (uint8_t)d1; m[2] = (uint8_t)d2; m[3] = (uint8_t)rep; I->qt = nx;
 }
 static void flush_pending(inst_t *I) {
-    int i; for (i = 0; i < I->npend; i++) push(I, 0x89, I->pend[i].note, 0);
+    int i; for (i = 0; i < I->npend; i++) push(I, 0x89, I->pend[i].note, 0, I->pend[i].rep);
     I->npend = 0;
 }
 static int pad_note_sw(const inst_t *I, int pad) {      /* Swap: sounds trade pads in pairs inside the 16-pad kit; kick 36 and sub 41 stay (engine.SWAP_PAIRS) */
@@ -375,6 +327,8 @@ static void set_value(inst_t *I, int i, int val) {
     if (i == P_FOLLOW && changed) update_status(I);
     if (i == P_STYLE || i == P_LAYERS) { I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm; update_status(I); }
 }
+/* Capture has put the beat in the clip, repeats included: what plays on top of it would sound twice */
+static void hand_over(inst_t *I) { set_value(I, P_PLAY, 0); set_value(I, P_INTERVAL, 0); }
 /* ---------- Follow: learn the user's kick and snare from the notes passing through ---------- */
 static heard_t *heard_at(inst_t *I, int bar) {
     heard_t *h = &I->heard[(bar + NHEARD) % NHEARD];
@@ -444,70 +398,47 @@ static void latch_bar(inst_t *I, int bar) {
     if (I->v[P_FOLLOW] && had != I->fol_any) update_status(I);
     I->l_pi = I->v[P_STYLE]; I->l_dens = I->v[P_DENS]; I->l_var = I->v[P_VAR]; I->l_trip = I->v[P_TRIP]; I->l_layers = I->v[P_LAYERS];
     I->nev = rg_generate_bar(I->l_pi, I->l_dens / 100.0, I->l_var / 100.0, I->l_layers, I->l_trip / 100.0, I->seed, bar,
-                             I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0,
                              I->v[P_FOLLOW] ? I->fol : NULL, I->ev);
     if (I->v[P_FOLLOW] && !I->fol_any) I->nev = 0;
     I->cur_bar = bar;
 }
-static void fire(inst_t *I, int tick, int pad, int vel) {
-    int note = pad_note_sw(I, pad), len = (pad == 6 || pad == 11 || pad == 12 || pad == 16) ? 6 : 3, j;
+static void fire(inst_t *I, int s, int note, int vel) {
+    int len = 3 * SUB, rep = I->v[P_PLAY], j;             /* with Play Off only the clip is sounding: nothing for Capture to take */
+    static const int LONG[4] = { 6, 11, 12, 16 };         /* open hat, crash, ride, sub */
+    for (j = 0; j < 4; j++) if (pad_note_sw(I, LONG[j]) == note) len = 6 * SUB;
     for (j = 0; j < I->npend; j++) if (I->pend[j].note == note) {   /* retrigger: release first */
-        push(I, 0x89, note, 0); I->pend[j] = I->pend[--I->npend]; break;
+        push(I, 0x89, note, 0, I->pend[j].rep); I->pend[j] = I->pend[--I->npend]; break;
     }
     if (I->npend >= NPEND) return;
-    push(I, 0x99, note, vel);
-    I->pend[I->npend].note = note; I->pend[I->npend].due = tick + len; I->npend++;
+    push(I, 0x99, note, vel, rep);
+    I->pend[I->npend].note = note; I->pend[I->npend].due = s + len; I->pend[I->npend].rep = rep; I->npend++;
 }
-static void hist_add(inst_t *I, int tick, int pad, int vel) {
-    int i, k = 0;
-    if (I->hist_n >= 128) {                                           /* drop everything older than 48 ticks */
-        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick >= tick - 48) I->hist[k++] = I->hist[i];
-        I->hist_n = k;
-        if (I->hist_n >= 128) { memmove(I->hist, I->hist + 1, 127 * sizeof(rg_ev_t)); I->hist_n = 127; }
-    }
-    I->hist[I->hist_n].tick = tick; I->hist[I->hist_n].pad = pad; I->hist[I->hist_n].vel = vel; I->hist_n++;
-}
-/* Live repeat: the moment it is switched on, the slice that just played is captured and looped (softer each time) until it is switched off. */
-static void live_start(inst_t *I, int tick) {
-    int L = REP_RATE_T[I->v[P_RATE]], i, ns = 0, tm = -1;
-    for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick >= tick - L && I->hist[i].tick < tick) {
-        I->live_sl[ns] = I->hist[i]; I->live_sl[ns].tick = I->hist[i].tick - (tick - L); ns++;
-    }
-    if (!ns) {                                                        /* quiet slice: grab the most recent tick that had notes (within 2 beats) */
-        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick < tick && I->hist[i].tick >= tick - 24 && I->hist[i].tick > tm) tm = I->hist[i].tick;
-        if (tm < 0) return;                                           /* nothing played yet: stay armed, try again next tick */
-        for (i = 0; i < I->hist_n; i++) if (I->hist[i].tick == tm) { I->live_sl[ns] = I->hist[i]; I->live_sl[ns].tick = 0; ns++; }
-    }
-    I->live_ns = ns; I->live_L = L; I->live_t0 = tick; I->live_f = 1.0; I->live_on = 1;
-}
-static void live_play(inst_t *I, int tick) {
-    int ph = (tick - I->live_t0) % I->live_L, i;
-    if (ph == 0 && tick > I->live_t0) I->live_f *= (1.0 - I->v[P_DECAY] / 100.0);
-    for (i = 0; i < I->live_ns; i++) if (I->live_sl[i].tick == ph) {
-        int v = (int)((double)I->live_sl[i].vel * I->live_f); if (v < 1) v = 1; if (v > 127) v = 127;
-        fire(I, tick, I->live_sl[i].pad, v);
-    }
-}
-static void emit_tick(inst_t *I, int tick) {
-    int bar = tick / BAR_TICKS, bt = tick % BAR_TICKS, i, act;
+static void emit_sub(inst_t *I, int s) {                 /* one 96th of a beat */
+    int bar = s / SUB / BAR_TICKS, bt = s / SUB % BAR_TICKS, i, n;
+    br_params_t P; br_ev_t loop[BR_MAX];
     for (i = 0; i < I->npend; ) {                       /* note-offs due now (or earlier) */
-        if (I->pend[i].due <= tick) { push(I, 0x89, I->pend[i].note, 0); I->pend[i] = I->pend[--I->npend]; } else i++;
+        if (I->pend[i].due <= s) { push(I, 0x89, I->pend[i].note, 0, I->pend[i].rep); I->pend[i] = I->pend[--I->npend]; } else i++;
     }
     if (bar != I->cur_bar) {
-        if (I->off_at_bar) set_value(I, P_PLAY, 0);
+        if (I->off_at_bar) hand_over(I);
         latch_bar(I, bar);
     }
-    if (!I->v[P_PLAY]) { I->live_on = 0; I->hist_n = 0; return; }
-    if (I->v[P_FOLLOW] && !I->fol_go) return;           /* silent from Play to the first kick or snare: this may be a new, empty clip */
-    act = (I->v[P_POS] == 4 && I->v[P_REPEAT] > 0);
-    if (!act) I->live_on = 0;
-    else if (!I->live_on) live_start(I, tick);
-    if (I->live_on) { live_play(I, tick); return; }     /* Live repeat replaces the groove while it is on */
-    for (i = 0; i < I->nev; i++) {
-        if (I->ev[i].tick != bt) continue;
-        fire(I, tick, I->ev[i].pad, I->ev[i].vel);
-        hist_add(I, tick, I->ev[i].pad, I->ev[i].vel);
-    }
+    P.interval = I->v[P_INTERVAL]; P.offset = I->v[P_OFFSET]; P.grid = I->v[P_GRID]; P.var = I->v[P_GRIDVAR];
+    br_step(&I->br, &P, I->seed, s);
+    /* With Follow, silent from Play to the first kick or snare: this may be a new, empty clip */
+    if (s % SUB == 0 && I->v[P_PLAY] && (!I->v[P_FOLLOW] || I->fol_go))
+        for (i = 0; i < I->nev; i++) if (I->ev[i].tick == bt) {
+            int note = pad_note_sw(I, I->ev[i].pad);
+            if (br_note(&I->br, s, note, I->ev[i].vel)) fire(I, s, note, I->ev[i].vel);
+        }
+    n = br_play(&I->br, s, loop, BR_MAX);
+    for (i = 0; i < n; i++) fire(I, s, loop[i].note, loop[i].vel);
+}
+static void run_to(inst_t *I, double beat) {
+    int s = (int)floor(beat * BR_PPQ + 1e-6), tp = s / SUB;
+    if (I->last_tick == -2 || tp < I->last_tick) I->last_sub = tp * SUB - 1;      /* start / loop jump: resync */
+    if (tp - I->last_sub / SUB > TPB) I->last_sub = (tp - TPB + 1) * SUB - 1;     /* cap catch-up */
+    while (I->last_sub < s) { I->last_sub++; I->last_tick = I->last_sub / SUB; emit_sub(I, I->last_sub); }
 }
 
 static void *rg_create(const char *dir, const char *cfg) {
@@ -516,24 +447,42 @@ static void *rg_create(const char *dir, const char *cfg) {
     if (!I) return NULL;
     for (i = 0; i < NP; i++) I->v[i] = PRM[i].def;
     I->v[P_BPM] = RG_PRESETS[I->v[P_STYLE]].bpm;
-    I->seed = 1; I->cur_bar = -1; I->last_tick = -2;
+    I->seed = 1; I->cur_bar = -1; I->last_tick = I->last_sub = -2; br_reset(&I->br);
     for (i = 0; i < NHEARD; i++) I->heard[i].bar = NO_BAR;
     update_status(I);
     return I;
 }
 static void rg_destroy(void *p) { free(p); }
 
+/* USB: copy a note to the computer. Cable 2; with Movy running, the computer gets it on "Ableton Move (Standalone Port)". The generator plays on
+ * channel 10 and the clip on the track's: both leave on the one channel the user picked, so Live records them together. */
+static void usb_send(const inst_t *I, int st, int d1, int d2) {
+    uint8_t pk[4];
+    if (!I->usb || !g_host || !g_host->midi_send_external) return;
+    pk[0] = (uint8_t)(0x20 | (st >> 4)); pk[1] = (uint8_t)((st & 0xF0) | (I->usb - 1)); pk[2] = (uint8_t)d1; pk[3] = (uint8_t)d2;
+    g_host->midi_send_external(pk, 4);
+}
+static void usb_note(const inst_t *I, const uint8_t m[3]) {
+    if ((m[0] & 0xF0) == 0x90 || (m[0] & 0xF0) == 0x80) usb_send(I, m[0], m[1], m[2]);
+}
+
 #define HIT_FRAMES 4000                                 /* ~90 ms: long enough for the LED poll to see it, short enough for 16ths to blink */
 static int rg_process(void *p, const uint8_t *m, int len, uint8_t out[][3], int lens[], int max) {
     inst_t *I = (inst_t *)p;
     if (len < 1 || len > 3 || max < 1) return 0;
-    if (I && len == 3 && (m[0] & 0xF0) == 0x90 && m[2] && m[1] < 128) {
-        I->hit[m[1]] = HIT_FRAMES;
-        {
+    if (I && len == 3 && m[1] < 128 && ((m[0] & 0xF0) == 0x80 || (m[0] & 0xF0) == 0x90)) {
+        if ((m[0] & 0xF0) == 0x90 && m[2]) {
             double b = (g_host && g_host->get_beat_position) ? g_host->get_beat_position() : (I->last_tick >= 0 ? I->free_beat : -1.0);
-            if (b >= 0.0) hear(I, m[1], b);
-        }
+            I->hit[m[1]] = HIT_FRAMES; I->gone[m[1]] = 0;
+            if (b >= 0.0) {
+                hear(I, m[1], b);
+                /* This comes before the block's tick: bring the loop up to now, or a note on its edge falls on the wrong side */
+                if (I->v[P_INTERVAL] && (!I->v[P_FOLLOW] || I->fol_go)) run_to(I, b);
+                if (!br_note(&I->br, (int)floor(b * BR_PPQ + 1e-6), m[1], m[2])) { I->gone[m[1]] = 1; return 0; }
+            }
+        } else if (I->gone[m[1]]) { I->gone[m[1]] = 0; return 0; }
     }
+    if (I && len == 3) usb_note(I, m);
     memset(out[0], 0, 3); memcpy(out[0], m, (size_t)len); lens[0] = len;
     return 1;
 }
@@ -551,6 +500,7 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
     inst_t *I = (inst_t *)p; double beat = -1.0;
     if (!I) return 0;
     { int h; for (h = 0; h < 128; h++) if (I->hit[h] > 0) I->hit[h] -= frames; }
+    if (I->usb != I->v[P_USB]) { usb_send(I, 0xB0, 123, 0); I->usb = I->v[P_USB]; }   /* All Notes Off on the channel we leave */
     if (g_host && g_host->get_beat_position) beat = g_host->get_beat_position();
     else if (g_host && g_host->get_clock_status && g_host->get_clock_status() == MOVE_CLOCK_STATUS_RUNNING) {
         double bpm = 120.0;
@@ -561,17 +511,16 @@ static int rg_tick(void *p, int frames, int sr, uint8_t out[][3], int lens[], in
     if (beat < 0.0) {                                   /* transport stopped */
         if (I->last_tick != -2) follow_rewind(I, I->cur_bar);
         I->fol_go = 0;
-        flush_pending(I); I->last_tick = -2; I->cur_bar = -1; I->live_on = 0; I->hist_n = 0;
-        if (I->off_at_bar) set_value(I, P_PLAY, 0);
-    } else {
-        int tp = (int)floor(beat * TPB + 1e-6);
-        if (I->last_tick == -2 || tp < I->last_tick) I->last_tick = tp - 1;   /* start / loop jump: resync */
-        if (tp - I->last_tick > TPB) I->last_tick = tp - TPB;                 /* cap catch-up */
-        while (I->last_tick < tp) { I->last_tick++; emit_tick(I, I->last_tick); }
-    }
+        flush_pending(I); I->last_tick = I->last_sub = -2; I->cur_bar = -1; br_reset(&I->br);
+        if (I->off_at_bar) hand_over(I);
+    } else run_to(I, beat);
     {
-        int n = drain(I, out, lens, max), i;
-        for (i = 0; i < n; i++) report(out[i]);
+        int n = 0;
+        for (; I->qh != I->qt && n < max; I->qh = (I->qh + 1) % QN, n++) {
+            memcpy(out[n], I->q[I->qh], 3); lens[n] = 3;
+            if (I->q[I->qh][3]) report(out[n]);
+            usb_note(I, out[n]);
+        }
         return n;
     }
 }
@@ -581,14 +530,20 @@ static void rg_set(void *p, const char *k, const char *v) {
     inst_t *I = (inst_t *)p; int i;
     if (!I || !k || !v) return;
     if (!strcmp(k, "captured")) {                       /* Movy: this beat is now in the clip; stop or it sounds twice */
-        if (!strcmp(v, "bar")) I->off_at_bar = 1; else set_value(I, P_PLAY, 0);
+        if (!strcmp(v, "bar")) I->off_at_bar = 1; else hand_over(I);
+        return;
+    }
+    if (!strcmp(k, "held_pads")) {                      /* Movy: the notes of the pads held down right now, "36,42"; "-" = none */
+        I->br.held[0] = I->br.held[1] = 0;
+        while (*v) { char *e; long n = strtol(v, &e, 10); if (e == v) { v++; continue; } br_hold(&I->br, (int)n, 1); v = e; }
         return;
     }
     if (!strcmp(k, "state")) {                          /* exact restore: style first (it resets the feel), then every value, then the seed */
         const char *f;
-        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_REPEAT, P_RATE, P_GATE, P_POS, P_DECAY, P_PLAY, P_FOLLOW };
+        static const int ORDER[] = { P_STYLE, P_DENS, P_VAR, P_TRIP, P_LAYERS, P_SWAP, P_INTERVAL, P_OFFSET, P_GRID, P_GRIDVAR, P_PLAY, P_FOLLOW, P_USB };
         int o;
-        for (o = 0; o < 13; o++) {
+        if (strstr(v, "\"repeat\":") && !strstr(v, "\"interval\":")) set_value(I, P_INTERVAL, 0);   /* saved before 0.13: its Repeat does not translate */
+        for (o = 0; o < (int)(sizeof ORDER / sizeof *ORDER); o++) {
             char q[32]; snprintf(q, sizeof q, "\"%s\":", PRM[ORDER[o]].key);
             if ((f = strstr(v, q))) set_value(I, ORDER[o], atoi(f + strlen(q)));
         }
@@ -609,21 +564,19 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
     if (!I || !k || !buf || len <= 0) return -1;
     if (!strncmp(k, "debug_bar:", 10)) {
         char id[40]; int seed, bar, layers, pi = -1, n, j; double d, v, t; rg_ev_t ev[MAX_EV]; int pos = 0;
-        double rc = 0.0, rd = 0.2; int rr = 1, rg = 1, rp = 2, ns;
-        ns = sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf:%lf:%d:%d:%d:%lf", id, &seed, &bar, &layers, &d, &v, &t, &rc, &rr, &rg, &rp, &rd);
         if (!strncmp(k + 10, "F:", 2)) {                /* F:style:seed:bar:layers:density:variation:kick:snare:muted pads (hex) */
             unsigned long long mk, ms, mp; uint64_t fm[3];
             if (sscanf(k + 12, "%39[^:]:%d:%d:%d:%lf:%lf:%llx:%llx:%llx", id, &seed, &bar, &layers, &d, &v, &mk, &ms, &mp) != 9) return -1;
             for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
             if (pi < 0) return -1;
             fm[0] = mk; fm[1] = ms; fm[2] = mp;
-            n = rg_generate_bar(pi, d, v, layers, 0.0, seed, bar, 0.0, 1, 1, 2, 0.2, fm, ev);
+            n = rg_generate_bar(pi, d, v, layers, 0.0, seed, bar, fm, ev);
             goto dump;
         }
-        if (ns != 7 && ns != 12) return -1;
+        if (sscanf(k + 10, "%39[^:]:%d:%d:%d:%lf:%lf:%lf", id, &seed, &bar, &layers, &d, &v, &t) != 7) return -1;
         for (j = 0; j < RG_NPRESET; j++) if (!strcmp(id, RG_PRESETS[j].id)) pi = j;
         if (pi < 0) return -1;
-        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, rc, rr, rg, rp, rd, NULL, ev);
+        n = rg_generate_bar(pi, d, v, layers, t, seed, bar, NULL, ev);
     dump:
         buf[0] = 0;
         for (j = 0; j < n; j++) {
@@ -634,8 +587,8 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         return pos;
     }
     if (!strcmp(k, "state"))
-        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"repeat\":%d,\"rate\":%d,\"gate\":%d,\"pos\":%d,\"decay\":%d,\"play\":%d,\"follow\":%d,\"seed\":%d}",
-            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_REPEAT], I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY], I->v[P_PLAY], I->v[P_FOLLOW], I->seed);
+        RET("{\"style\":%d,\"density\":%d,\"variation\":%d,\"triplet\":%d,\"layers\":%d,\"swap\":%d,\"interval\":%d,\"offset\":%d,\"grid\":%d,\"grid_var\":%d,\"play\":%d,\"follow\":%d,\"usb\":%d,\"seed\":%d}",
+            I->v[P_STYLE], I->v[P_DENS], I->v[P_VAR], I->v[P_TRIP], I->v[P_LAYERS], I->v[P_SWAP], I->v[P_INTERVAL], I->v[P_OFFSET], I->v[P_GRID], I->v[P_GRIDVAR], I->v[P_PLAY], I->v[P_FOLLOW], I->v[P_USB], I->seed);
     for (i = 0; i < NP; i++) if (!strcmp(k, PRM[i].key)) {
         if (i == P_STYLE) RET("%s", RG_PRESETS[I->v[i]].id);
         if (PRM[i].opts) RET("%s", PRM[i].opts[I->v[i] - PRM[i].lo]);
@@ -654,8 +607,7 @@ static int rg_get(void *p, const char *k, char *buf, int len) {
         rg_ev_t pv[MAX_EV]; const rg_ev_t *e = I->ev; int n = I->nev, j, s2, v; unsigned stepmask[16], padmask = 0;
         if (I->last_tick == -2 || I->cur_bar < 0)          /* stopped: preview the pattern the next bar will have */
             { uint64_t fm[3]; int any = follow_predict(I, 0, fm);
-              n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0,
-                                    I->v[P_REPEAT] * 0.5, I->v[P_RATE], I->v[P_GATE], I->v[P_POS], I->v[P_DECAY] / 100.0, I->v[P_FOLLOW] ? fm : NULL, pv); if (I->v[P_FOLLOW] && !any) n = 0; e = pv; }
+              n = rg_generate_bar(I->v[P_STYLE], I->v[P_DENS] / 100.0, I->v[P_VAR] / 100.0, I->v[P_LAYERS], I->v[P_TRIP] / 100.0, I->seed, 0, I->v[P_FOLLOW] ? fm : NULL, pv); if (I->v[P_FOLLOW] && !any) n = 0; e = pv; }
         if (!I->v[P_PLAY]) {                               /* generator off: the clip plays. Its steps are Movy's to paint; pads light as they sound */
             if (!strcmp(k, "step_leds")) { if (len > 0) buf[0] = 0; return 0; }
             n = 0;

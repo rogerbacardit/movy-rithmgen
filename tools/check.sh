@@ -10,8 +10,10 @@ SHARED=-shared; [ "$(uname -s)" = Darwin ] && SHARED=-dynamiclib
 python3 tools/gen_header.py
 $CC $FLAGS -fPIC $SHARED src/rithmgen.c -o build/rithmgen-host.so -lm
 $CC $FLAGS -D_POSIX_C_SOURCE=200809L test/smoke.c -o build/smoke -ldl
+$CC $FLAGS -fsanitize=address,undefined test/beat_repeat_test.c -o build/beat_repeat_test
 STYLES=$(python3 -c "import json;print(*json.load(open('module.json'))['params_spec']['style']['values'])")
 {
+  echo "./build/beat_repeat_test"
   echo "python3 tools/gen_golden.py && ./build/smoke build/rithmgen-host.so"
   for s in $STYLES; do
     echo "python3 tools/gen_golden.py --full $OUT/$s.txt $s && ./build/smoke build/rithmgen-host.so $OUT/$s.txt"
