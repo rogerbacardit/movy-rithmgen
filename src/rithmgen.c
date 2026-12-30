@@ -145,7 +145,12 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
                 for (t = 0; t < BAR_TICKS; t++) {
                     double pr = 0.0;
                     if (ts >> t & 1) continue;
-                    if (RG_PAD_MOTION[pd2] && t % 3 == 0) pr = q * (t % 6 == 0 ? 0.8 : 1.0);
+                    if (P->ternary) {
+                        if (RG_PAD_MOTION[pd2] && t % 4 == 0) pr = q;
+                        else if ((pd2 == 1 || pd2 == 16) && t % 12 == 8) pr = q * 0.4;
+                        else if ((pd2 == 2 || pd2 == 8 || pd2 == 9 || pd2 == 10) && (t == 40 || t == 44)) pr = q * 0.4;
+                    }
+                    else if (RG_PAD_MOTION[pd2] && t % 3 == 0) pr = q * (t % 6 == 0 ? 0.8 : 1.0);
                     else if ((pd2 == 1 || pd2 == 16) && t % 12 == 6) pr = q * 0.5;
                     else if (pd2 == 2 && (t == 39 || t == 42 || t == 45)) pr = q * 0.4;
                     else if ((pd2 == 8 || pd2 == 9 || pd2 == 10) && t >= 36 && t % 3 == 0 && t != 36) pr = q * 0.4;
@@ -158,7 +163,8 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
     /* Phrase fills: bar 4 of every 4 gets a tom fill, bar 1 may open with a crash (strength = variation) */
     if (variation > 0) {
         if (bar_index % 4 == 3) {
-            static const int ft[5] = { 30, 33, 39, 42, 45 }, fp[5] = { 10, 10, 9, 8, 8 }; rg_rng_t rng; int i2;
+            static const int fb[5] = { 30, 33, 39, 42, 45 }, f3[5] = { 28, 32, 36, 40, 44 }, fp[5] = { 10, 10, 9, 8, 8 };
+            const int *ft = P->ternary ? f3 : fb; rg_rng_t rng; int i2;
             snprintf(key, sizeof key, "%d:%d:fill", seed, bar_index); rng_init(&rng, key);
             for (i2 = 0; i2 < 5; i2++) if (rng_random(&rng) < variation && present[fp[i2]]) ticks[fp[i2]] |= 1ULL << ft[i2];
         }
@@ -203,7 +209,7 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         ticks[1] = m;
     }
     if (fol) {
-        static const int gp[7] = { 4, 6, 8, 9, 10, 13, 14 }, oh[3] = { 6, 9, 3 }, pc[3] = { 9, 6, 3 }; int i;
+        static const int gp[7] = { 4, 6, 8, 9, 10, 13, 14 }, oh[3] = { 6, 9, 3 }, pc[3] = { 9, 6, 3 }, tr[3] = { 8, 4, 4 }; int i;
         if (!fk && !fs) {                                /* nothing heard yet: plain eighth-note closed hat */
             memset(present, 0, sizeof present); present[5] = 1; ticks[5] = 0;
             for (i = 0; i < BAR_TICKS; i += 6) ticks[5] |= 1ULL << i;
@@ -211,7 +217,7 @@ static int rg_generate_bar(int pi, double density, double variation, int layers,
         if (present[16]) ticks[16] &= fk;
         if (present[3] && fs) ticks[3] &= clap;
         for (i = 0; i < 7; i++) if (present[gp[i]])
-            ticks[gp[i]] = to_gaps(ticks[gp[i]], gp[i] == 6 ? fk : (fk | fs), gp[i] == 6 ? oh : pc);
+            ticks[gp[i]] = to_gaps(ticks[gp[i]], gp[i] == 6 ? fk : (fk | fs), P->ternary ? tr : gp[i] == 6 ? oh : pc);
         for (i = 1; i <= 16; i++) if (fol[2] >> i & 1) present[i] = 0;
     }
     if (present[5] && present[6]) ticks[5] &= ~ticks[6];

@@ -54,7 +54,8 @@ class TestData(unittest.TestCase):
             "reggaeton", "dembow", "dancehall", "one_drop", "dub_steppers", "nyabinghi",
             "cumbia", "son_clave", "bachata", "afrobeats", "amapiano", "organic_house",
             "lofi", "trip_hop", "downtempo", "ambient_pulse", "ambient_drift", "ambient_tribal",
-            "phasing", "dub_techno", "microhouse", "uk_garage", "half_time", "motorik"})
+            "phasing", "dub_techno", "microhouse", "uk_garage", "half_time", "motorik",
+            "tangos_flamencos", "rumba_flamenca", "bulerias", "solea_alegrias", "seguiriya", "tanguillos", "flamenco_pop", "flamenco_trap", "salsa", "merengue", "cha_cha_cha", "guaguanco", "samba"})
         for pid, p in PRESETS.items():
             d, inv = p["defaults"], p["invariants"]
             self.assertEqual(set(d), {"density", "variation", "triplet", "layers"}, pid)
@@ -170,11 +171,27 @@ class TestEngine(unittest.TestCase):
                 "lofi": {"P1": {0, 20, 24}, "P2": {12, 36}, "P5": {0, 8, 12, 20, 24, 32, 36, 44}},
                 "uk_garage": {"P1": {0, 30}, "P2": {12, 36}},
                 "phasing": {"P4": set(range(0, 48, 9)), "P9": {0, 15, 30, 45}},
-                "ambient_drift": {"P12": {0, 42}, "P5": {18, 33}}}
+                "ambient_drift": {"P12": {0, 42}, "P5": {18, 33}},
+                "bulerias": {"P3": {0, 12, 24, 32, 40}},              # accents on counts 12, 3, 6, 8 and 10
+                "solea_alegrias": {"P3": {8, 20, 28, 36, 44}},        # 3, 6, 8, 10 and 12
+                "seguiriya": {"P3": {0, 8, 16, 28, 40}},              # two short, two long, one short
+                "tangos_flamencos": {"P3": {12, 24, 36}},             # palmas leave the one empty
+                "salsa": {"P4": {6, 12, 24, 33, 42}},                 # 2-3 son clave
+                "guaguanco": {"P4": {0, 9, 21, 30, 36}}}              # 3-2 rumba clave
         for pid, pads in want.items():
             ev = gen(pid, PRESETS[pid]["defaults"]["layers"], .5, 0.0, 0.0, 1)
             for pad, t in pads.items():
                 self.assertEqual(pad_ticks(ev, pad), t, (pid, pad))
+
+    def test_ternary_styles_stay_on_triplets(self):
+        tern = [pid for pid, p in PRESETS.items() if p.get("grid") == "ternary"]
+        self.assertEqual(len(tern), 5)
+        for pid in tern:
+            for d, v in ((.5, 0.), (1., 0.), (1., 1.), (0., 1.)):
+                for bar in range(4):
+                    for seed in range(20):
+                        ev = engine.generate_bar(PRESETS[pid], FIG, density=d, variation=v, layers=16, seed=seed, bar_index=bar)
+                        self.assertEqual({e["tick"] % 4 for e in ev}, {0}, (pid, d, v, bar, seed))
 
     def test_layers1(self):
         for pid, p in PRESETS.items():

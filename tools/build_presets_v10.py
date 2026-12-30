@@ -1,4 +1,4 @@
-"""Authoring source of the 24 styles added in v0.10: writes data/presets/<id>.json from drum grids.
+"""Authoring source of the styles added since v0.10: writes data/presets/<id>.json from drum grids.
 
 A grid is one bar: four groups, one per beat. A group of 4 characters is a sixteenth grid, a group of 3 is a triplet
 grid; x = hit. Each pad gets its base grid first, then alternatives that Variation can swap in, beat by beat.
@@ -18,7 +18,8 @@ OFFS = "..x. ..x. ..x. ..x."
 DEMBOW = "...x ..x. ...x ..x."
 
 # id: (name, short, bpm, variation, flags, {pad: (grids, (beat, off, sixteenth[, other]) velocities)}) - pads in Layers order.
-# flags: k = kick always on the one, b = strict backbeat on 2 and 4
+# flags: k = kick always on the one, b = strict backbeat on 2 and 4, t = written in triplets (Density and fills add triplets,
+# not sixteenths; give a fourth velocity, for the two inner notes of each triplet)
 STYLES = {
     # ---- Caribbean and Latin ----
     "reggaeton": ("Reggaeton", "RGTN", 92, 20, "k", {
@@ -217,6 +218,111 @@ STYLES = {
         "open": ([".... .... .... ....", ".... .... .... ..x."], (76, 84, 64)),
         "tamb": ([".... .... .... ....", BACK], (62, 56, 44)),
         "crash": ([".... .... .... ...."], (98, 88, 78))}),
+    # ---- Flamenco (v0.14). The twelve-beat palos are one bar of triplets: twelve counts, four to a bar line ----
+    "tangos_flamencos": ("Tangos flamencos", "TNGF", 88, 25, "k", {
+        "clap": ([".... x... x... x...", ".... x... x.x. x.x."], (106, 86, 72)),
+        "kick": (["x... .... x... ..x.", "x... ..x. x... ...."], (108, 90, 80)),
+        "snare": (["..x. x... ..x. x..x", "..xx x... ..x. x.xx"], (96, 78, 58)),
+        "rim": ([OFFS, "..xx ..x. ..xx ..x."], (60, 74, 56)),
+        "shaker": ([EIGHTHS, "x.xx x.xx x.xx x.xx"], (52, 46, 36)),
+        "wood": ([".... .... .... ..xx", ".... ..xx .... xxxx"], (80, 74, 64)),
+        "low": ([".... .... .... ....", "x... .... ..x. ...."], (84, 78, 66))}),
+    "rumba_flamenca": ("Rumba flamenca", "RUMB", 112, 20, "k", {
+        "kick": (["x... ..x. x... ..x.", "x..x ..x. x... ..x."], (112, 92, 88)),
+        "snare": (["...x ..x. ...x ..x.", "...x ..x. ...x x.x."], (92, 102, 98)),
+        "clap": (["..x. x.x. ..x. x.x.", ".xx. x.x. ..x. x.xx"], (98, 82, 64)),
+        "shaker": ([SIXTEENTHS], (58, 64, 40)),
+        "high": ([".... .... .... ..xx", "..x. .xx. ..x. ..xx"], (78, 84, 72)),
+        "rim": (["x... x... x... x...", "x..x ..x. x..x ..x."], (66, 70, 62)),
+        "low": ([".... ..x. .... ....", "...x .... ...x ..x."], (82, 88, 76))}),
+    "bulerias": ("Bulería", "BULR", 75, 25, "kt", {
+        "clap": (["x.. x.. x.x .x.", "x.. x.. xxx .x."], (112, 90, 90, 100)),
+        "kick": (["x.. ... x.. .x.", "x.. x.. ... .x."], (108, 90, 84, 98)),
+        "snare": (["... x.. ..x .x.", ".xx x.. ..x .x."], (94, 80, 76, 88)),
+        "shaker": (["xxx xxx xxx xxx"], (56, 44, 40, 42)),
+        "rim": ([".xx .xx .x. x.x", ".x. .xx .x. xxx"], (62, 60, 58, 66)),
+        "wood": (["... ... ... ..x", "... .xx ... xxx"], (78, 72, 66, 74)),
+        "low": (["... ... ... ...", "x.. ... x.. ..."], (84, 78, 70, 78))}),
+    "solea_alegrias": ("Soleá / Alegrías", "SOLE", 50, 20, "t", {
+        "clap": (["..x ..x .x. x.x", "..x ..x xx. x.x"], (96, 90, 90, 108)),
+        "kick": (["..x ... .x. ..x", "..x ..x ... ..x"], (90, 88, 84, 106)),
+        "snare": (["... ..x ... x..", "x.. ..x .x. x.."], (80, 74, 70, 88)),
+        "shaker": (["xxx xxx xxx xxx"], (46, 40, 38, 42)),
+        "rim": (["xx. xx. x.x .x.", "xx. x.. x.x .x."], (56, 54, 52, 58)),
+        "wood": (["... ... ... ...", "... ... .xx xxx"], (74, 70, 64, 76))}),
+    "seguiriya": ("Seguiriya", "SEGR", 55, 20, "kt", {
+        "clap": (["x.x .x. .x. .x.", "x.x .x. .xx .x."], (108, 90, 90, 102)),
+        "kick": (["x.. ... .x. ...", "x.x ... .x. ..."], (106, 88, 84, 100)),
+        "snare": (["..x .x. ... .x.", "..x .x. ..x .x."], (84, 76, 72, 90)),
+        "shaker": (["xxx xxx xxx xxx"], (46, 40, 38, 42)),
+        "rim": ([".x. x.x x.x x.x", ".x. x.. x.x x.."], (56, 52, 50, 58)),
+        "low": (["... ... ... ...", "x.. ... .x. ..."], (88, 80, 72, 84))}),
+    "tanguillos": ("Tanguillos", "TNGL", 108, 20, "kt", {
+        "kick": (["x.. x.. x.. x..", "x.. x.x x.. x.."], (106, 88, 84, 86)),
+        "clap": (["x.x .x. x.x .x.", "x.x .x. x.x xx."], (100, 86, 84, 92)),
+        "snare": (["..x x.. ..x x..", "..x x.. ..x x.x"], (90, 78, 74, 74)),
+        "shaker": (["xxx xxx xxx xxx"], (58, 46, 42, 44)),
+        "rim": ([".xx .xx .xx .xx", ".x. .xx .x. .xx"], (60, 58, 56, 62)),
+        "high": (["... ... ... ..x", "... ..x ... xxx"], (78, 74, 70, 80))}),
+    "flamenco_pop": ("Flamenco Pop (808 and palmas)", "FLPP", 100, 25, "k", {
+        "sub": (["x... ..x. .... ..x.", "x..x .... ..x. ...."], (116, 102, 94)),
+        "clap": ([".... x... x.x. x...", ".... x..x x.x. x.xx"], (106, 88, 74)),
+        "kick": (["x... .... ..x. ....", "x... ..x. ..x. ...."], (114, 98, 90)),
+        "hat": (["x.x. x.x. x.x. xxxx", "x.xx x.x. xxxx x.x."], (60, 50, 40)),
+        "rim": (["..x. ..x. ...x ..x.", "..xx ..x. ..x. ..xx"], (64, 78, 66)),
+        "snare": ([".... .... .... x...", ".... .... x... x..x"], (100, 80, 64)),
+        "wood": ([".... .... .... ....", ".... .... .... xxxx"], (78, 72, 64))}),
+    "flamenco_trap": ("Flamenco Trap (bulería and 808)", "FLTR", 70, 25, "kt", {
+        "sub": (["x.. ... x.. .x.", "x.. ..x ... .x."], (116, 100, 94, 104)),
+        "clap": (["x.. x.. x.x .x.", "x.. x.. x.x xx."], (104, 86, 84, 98)),
+        "snare": (["... ... x.. ...", "... ... x.. ..x"], (108, 84, 78, 80)),
+        "hat": (["xxx xxx xxx xxx", "x.x x.x xxx x.x"], (64, 50, 46, 46)),
+        "kick": (["x.. ... ... .x.", "x.. ..x ... .x."], (112, 96, 90, 98)),
+        "rim": ([".x. .xx ... ..x", ".xx .x. .x. ..x"], (62, 60, 58, 68)),
+        "high": (["... ... ... ...", "... ... ... xxx"], (78, 74, 70, 80))}),
+    # ---- More Latin (v0.14) ----
+    "salsa": ("Salsa (2-3 clave)", "SLSA", 96, 20, "", {
+        "rim": (["..x. x... x..x ..x."], (104, 100, 96)),
+        "wood": (["x.x. xx.x x.xx .x.x", "x.x. xx.x x.xx xx.x"], (86, 76, 72)),
+        "high": (["..x. ..xx ..x. ..xx", "..x. .xxx ..x. ..xx"], (74, 92, 82)),
+        "sub": (["...x ..x. ...x ..x.", "...x ..x. ...x x..."], (100, 104, 92)),
+        "bell": (["x.x. x.xx x.x. x.xx", "x.xx x.xx x.x. x.xx"], (92, 66, 58)),
+        "shaker": (["x.xx x.xx x.xx x.xx"], (64, 48, 38)),
+        "low": (["...x .... ...x ..x.", ".... .... ...x ..xx"], (80, 88, 84)),
+        "kick": ([".... ..x. .... ..x.", "...x ..x. ...x ..x."], (88, 98, 84))}),
+    "merengue": ("Merengue", "MERE", 140, 20, "k", {
+        "kick": ([FOUR], (112, 86, 80)),
+        "shaker": (["x.xx x.xx x.xx x.xx", "x.xx x.xx xxxx x.xx"], (76, 56, 48)),
+        "low": ([".... ..x. .... x.xx", ".... ..xx ..x. x.xx"], (96, 92, 86)),
+        "rim": (["x.x. x.x. x.xx x.x.", "x..x x.x. x..x x.x."], (74, 66, 58)),
+        "high": (["..xx ..x. ..xx ..x.", "..x. ..xx ..x. ..xx"], (72, 82, 72)),
+        "sub": (["x... .... x... ....", "x... ..x. x... ..x."], (108, 92, 86)),
+        "bell": ([".... .... .... ....", FOUR], (78, 64, 56)),
+        "snare": ([".... .... .... ....", ".... .... .... xxxx"], (88, 80, 74))}),
+    "cha_cha_cha": ("Cha-cha-chá", "CHA", 122, 15, "", {
+        "bell": ([FOUR, "x... x... x... x.x."], (94, 70, 60)),
+        "shaker": (["x... x.x. x... x.x.", "x.x. x.x. x... x.x."], (74, 60, 48)),
+        "high": ([".... x... .... x.x.", "..x. x... ..x. x.x."], (90, 86, 70)),
+        "kick": (["x... ..x. x... ....", "x... ..x. x... ..x."], (100, 88, 80)),
+        "low": ([".... .... .... x.x.", ".... ..x. .... x.x."], (86, 90, 74)),
+        "sub": (["x... ..x. .... x...", "x... ..x. x... ...."], (104, 96, 86)),
+        "rim": ([".... x... .... x...", ".... x... .... x.xx"], (66, 62, 54))}),
+    "guaguanco": ("Rumba guaguancó", "GUAG", 100, 25, "", {
+        "rim": (["x..x ...x ..x. x..."], (104, 98, 98)),
+        "wood": (["x.xx .x.x x.x. xx.x"], (80, 72, 68)),
+        "low": (["x... ...x x... ....", "x... .... x..x ...."], (94, 84, 84)),
+        "mid": (["..x. ..xx ..x. ..xx", "..x. .x.x ..x. ..xx"], (80, 92, 82)),
+        "high": ([".... .xx. ...x .x..", "..xx .x.. .x.x ..xx"], (84, 88, 82)),
+        "shaker": (["x.xx x.xx x.xx x.xx"], (54, 44, 36)),
+        "kick": ([".... ...x .... ....", "...x .... .... ..x."], (90, 88, 86))}),
+    "samba": ("Samba", "SMBA", 102, 20, "k", {
+        "kick": (["x..x x... x..x x...", "x..x x..x x... x..x"], (96, 80, 78)),
+        "low": ([".... x... .... x...", ".... x... .... x.xx"], (112, 84, 76)),
+        "shaker": ([SIXTEENTHS], (72, 56, 46)),
+        "wood": (["x.x. xx.x .x.x .xx.", ".x.x .xx. x.x. xx.x"], (92, 86, 82)),
+        "snare": (["x..x ..x. x..x ..x.", "x.xx x.xx x.xx x.xx"], (66, 72, 54)),
+        "tamb": (["x..x x..x x..x x..x"], (66, 52, 48)),
+        "bell": ([".... .... .... ....", "x.x. .xx. x.x. .xx."], (80, 74, 66))}),
 }
 
 
@@ -245,6 +351,7 @@ def main():
         out = {"id": sid, "name": name, "short": short, "suggested_bpm": bpm, "kit": "any", "swing_default": 0.0,
                "defaults": {"density": 50, "variation": var, "triplet": 0, "layers": len(used)},
                "invariants": {"kick_downbeat": "k" in flags, "backbeat": "b" in flags, "accent_early": True, "max_kick": 6},
+               **({"grid": "ternary"} if "t" in flags else {}),
                "layer_order": [[p] for p in used[:7]] + [used[7:] + spare],
                "accent_velocity": {"beat_downbeat": 90, "normal": 70, "ghost": 42},
                "pad_velocity": vel, "rules": rules}

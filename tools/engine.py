@@ -89,6 +89,12 @@ def _strength(t):
 FOLLOW_GAP_PADS = ("P4", "P6", "P8", "P9", "P10", "P13", "P14")
 
 
+# Where Density and the phrase fills may add hits: on the sixteenths, or on the triplets when the style is written in them
+# (flamenco's twelve-beat cycles, one bar long).
+FILL_TICKS = {"binary": ((30, "P10"), (33, "P10"), (39, "P9"), (42, "P8"), (45, "P8")),
+              "ternary": ((28, "P10"), (32, "P10"), (36, "P9"), (40, "P8"), (44, "P8"))}
+
+
 def _to_gaps(ts, busy, order):
     """A hit on a busy tick moves to the first free slot of its beat, or drops out if there is none."""
     out = ts - busy
@@ -107,6 +113,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
     Both empty = nothing heard yet: only a plain eighth-note closed hat."""
     active = [p for grp in preset["layer_order"] for p in grp][:max(1, layers)]   # layers = number of instruments (1..16), in the style's priority order
     rules = preset["rules"]
+    tern = preset.get("grid") == "ternary"
     base_figs = {}
     ticks = {}
     for pad in active:
@@ -166,7 +173,14 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
                 if t in ts:
                     continue
                 pr = 0.0
-                if role == "motion" and t % 3 == 0:
+                if tern:
+                    if role == "motion" and t % 4 == 0:
+                        pr = q
+                    elif pad in ("P1", "P16") and t % 12 == 8:
+                        pr = q * 0.4
+                    elif pad in ("P2", "P8", "P9", "P10") and t in (40, 44):
+                        pr = q * 0.4
+                elif role == "motion" and t % 3 == 0:
                     pr = q * (0.8 if t % 6 == 0 else 1.0)
                 elif pad in ("P1", "P16") and t % 12 == 6:
                     pr = q * 0.5
@@ -181,7 +195,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
     if variation > 0:
         if bar_index % 4 == 3:
             rng = Rng(f"{seed}:{bar_index}:fill")
-            for t, pad in ((30, "P10"), (33, "P10"), (39, "P9"), (42, "P8"), (45, "P8")):
+            for t, pad in FILL_TICKS["ternary" if tern else "binary"]:
                 if rng.random() < variation and pad in ticks:
                     ticks[pad].add(t)
         if bar_index % 4 == 0:
@@ -228,7 +242,7 @@ def generate_bar(preset, figures, density=0.5, variation=0.3, layers=16,
         for pad in FOLLOW_GAP_PADS:                      # these look for the gaps the user leaves
             if pad in ticks:
                 ticks[pad] = _to_gaps(ticks[pad], fk if pad == "P6" else fk | fs,
-                                      (6, 9, 3) if pad == "P6" else (9, 6, 3))
+                                      (8, 4) if tern else (6, 9, 3) if pad == "P6" else (9, 6, 3))
         for pad in follow[2] if len(follow) > 2 else ():
             ticks.pop(pad, None)
     if "P5" in ticks and "P6" in ticks:

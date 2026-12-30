@@ -22,7 +22,9 @@
     "mid_2semi":    {"name": "Middle two 16ths",        "grid": "binary",  "hits": [0,1,1,0]},
     "first_2semi":  {"name": "First two 16ths",         "grid": "binary",  "hits": [1,1,0,0]},
     "triplet_last": {"name": "Last triplet note",       "grid": "ternary", "hits": [0,0,1]},
-    "triplet_first":{"name": "First two triplet notes", "grid": "ternary", "hits": [1,1,0]}
+    "triplet_first":{"name": "First two triplet notes", "grid": "ternary", "hits": [1,1,0]},
+    "triplet_mid":  {"name": "Middle triplet note",     "grid": "ternary", "hits": [0,1,0]},
+    "triplet_rest": {"name": "Rest + two triplet notes", "grid": "ternary", "hits": [0,1,1]}
   },
   "pads": {
     "P1":  {"note": 36, "name": "Kick",          "role": "anchor"},

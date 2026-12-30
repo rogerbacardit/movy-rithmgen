@@ -47,6 +47,7 @@ def main():
           "    int vel_down, vel_normal, vel_ghost;",
           "    int def_dens, def_var, def_trip, def_layers;",
           "    int inv_kick, inv_back, inv_early, inv_maxkick;",
+          "    int ternary;       /* written in triplets: Density and fills add hits on them, not on sixteenths */",
           "    const char *shortn;",
           "    int pvel[17][4];   /* per-pad velocity by tick class: beat, off(&), sixteenth, other; -1 = use the style default */",
           "    rg_rule_t rules[17];",
@@ -65,6 +66,7 @@ def main():
         d = p["defaults"]; iv = p["invariants"]
         o.append("    %d, %d, %d, %d," % (d["density"], d["variation"], d["triplet"], d["layers"]))
         o.append("    %d, %d, %d, %d," % (int(iv["kick_downbeat"]), int(iv["backbeat"]), int(iv["accent_early"]), iv["max_kick"]))
+        o.append("    %d," % (p.get("grid") == "ternary"))
         o.append('    "%s",' % (p.get("short") or SHORT[pid]))
         pvd = p.get("pad_velocity", {})
         rows = []

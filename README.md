@@ -1,6 +1,6 @@
 # RithmGen
 
-A drum pattern generator **MIDI FX** for Movy on the Ableton Move. Press Play and it writes a groove in one of 32 styles, or give it your own kick and snare and it builds the rest of the kit around them.
+A drum pattern generator **MIDI FX** for Movy on the Ableton Move. Press Play and it writes a groove in one of 45 styles, or give it your own kick and snare and it builds the rest of the kit around them.
 
 It makes notes, not sound: put a drum kit after it on the track. The patterns are not random hits. Each sound picks a rhythmic figure for each beat from rules written for the style.
 
@@ -54,7 +54,7 @@ It makes notes, not sound: put a drum kit after it on the track. The patterns ar
 |---|---|---|
 | DENS | Density | Below 50 removes hits, weakest first; above 50 adds them |
 | VAR | Variation | 0 repeats the same bar. Higher brings other figures, tom fills every fourth bar and crashes |
-| STYL | Style | 32 styles. Each brings its own Density, Variation, Triplet and Layers, which you can then move |
+| STYL | Style | 45 styles. Each brings its own Density, Variation, Triplet and Layers, which you can then move |
 | LAYR | Layers | 1 to 16: how many sounds play, added in the style's order |
 | INTV | Interval | Beat Repeat: how often it fires. **Off**, or every 1/2, 1, 2 or 4 bars |
 | OFFS | Offset | The beat it falls on, 1 to 4, in the last bar of the Interval. 4 is always right at the end. With Interval on 1/2, 1 is the same as 3 and 2 the same as 4 |
@@ -76,7 +76,7 @@ Changes are heard from the next bar, except Play and Beat Repeat, which act at o
 
 ## Styles
 
-32 styles on the Style knob. Each brings its own Density, Variation, Triplet and Layers (you can still move them by hand).
+45 styles on the Style knob. Each brings its own Density, Variation, Triplet and Layers (you can still move them by hand).
 
 | Style | BPM | Character |
 |---|---|---|
@@ -112,6 +112,21 @@ Changes are heard from the next bar, except Play and Beat Repeat, which act at o
 | UK Garage / 2-Step | 132 | 2-step: skipping kick, shuffled hats |
 | Indie / Dream Pop (half time) | 130 | snare on 3, ride eighths |
 | Motorik / Krautrock | 145 | straight driving beat, eighth-note hats |
+| Tangos flamencos | 88 | palmas on 2, 3 and 4 with the one left empty, cajón underneath, offbeat rim |
+| Rumba flamenca | 112 | 3-3-2 cajón, palmas on and off the beat, a strummed 16th shaker |
+| Bulería | 75 | twelve counts in one bar of triplets, palmas on 12, 3, 6, 8 and 10 |
+| Soleá / Alegrías | 50 | twelve counts, palmas on 3, 6, 8, 10 and 12, lots of air |
+| Seguiriya | 55 | twelve counts as short-short-long-long-short, low and dark |
+| Tanguillos | 108 | triplet feel, palmas in three over a kick in two |
+| Flamenco Pop (808 and palmas) | 100 | tangos palmas over a syncopated 808 and a half-time snare |
+| Flamenco Trap (bulería and 808) | 70 | bulería palmas over a half-time 808, triplet hats |
+| Salsa (2-3 clave) | 96 | 2-3 clave, timbale shell pattern, conga and bass tumbao, bell |
+| Merengue | 140 | four on the floor, güira, tambora rolling into every one |
+| Cha-cha-chá | 122 | bell on the beat, güiro, conga slap on 2 and two open tones on 4 |
+| Rumba guaguancó | 100 | 3-2 rumba clave, palitos, low tumba and a talking quinto |
+| Samba | 102 | low surdo on 2 and 4, tamborim pattern, rolling 16ths |
+
+In the twelve-count flamenco styles (Bulería, Soleá / Alegrías, Seguiriya, Flamenco Trap) **one bar of the Move is the whole cycle**, three counts to each beat, so their tempo reads slow.
 
 The tempo is a suggestion shown on screen; RithmGen never changes the Move's.
 
@@ -167,7 +182,7 @@ tools/check.sh              # every check, in parallel (about 30 s)
 python3 tools/gen_docs.py   # rebuild docs/index.html from the engine and this README
 ```
 
-The last 24 styles are written as drum grids in [tools/build_presets_v10.py](tools/build_presets_v10.py): edit a grid, run it, then `tools/check.sh`. Add new styles at the end of the list, because saved sets remember a style by its number.
+The last 37 styles are written as drum grids in [tools/build_presets_v10.py](tools/build_presets_v10.py): edit a grid, run it, then `tools/check.sh`. Add new styles at the end of the list, because saved sets remember a style by its number.
 
 ## License
 

@@ -2,7 +2,7 @@
   "id": "rithmgen",
   "name": "RithmGen",
   "abbrev": "RGN",
-  "version": "0.13.1",
+  "version": "0.14.0",
   "description": "Musical rhythm generator MIDI FX: builds each beat (T1-T4) from rhythmic figures with a style rule engine. No random noise, always groovy.",
   "author": "movy",
   "dsp": "dsp.so",
@@ -452,7 +452,7 @@
         "microhouse",
         "uk_garage",
         "half_time",
-        "motorik"
+        "motorik", "tangos_flamencos", "rumba_flamenca", "bulerias", "solea_alegrias", "seguiriya", "tanguillos", "flamenco_pop", "flamenco_trap", "salsa", "merengue", "cha_cha_cha", "guaguanco", "samba"
       ],
       "default": "french_touch"
     },
